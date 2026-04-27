@@ -1,0 +1,7 @@
+/* Rhino Multi Tool - Resource File */
+/* Compile: windres rhino.rc -o rhino.o */
+/* Then link: gcc NetworkPanel.c rhino.o -o RhinoMultiTool.exe ... */
+
+#define IDI_RHINO 101
+
+IDI_RHINO ICON "rhino.ico"
