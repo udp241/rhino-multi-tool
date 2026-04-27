@@ -931,7 +931,6 @@ void LayoutControls(int w, int h) {
     for (int i = 0; i < NUM_TOOLS; i++) {
         if (!g_Settings.bToolVisible[i]) { ShowWindow(g_hToolBtns[i], SW_HIDE); continue; }
         int row = visIdx / btnsPerRow, col = visIdx % btnsPerRow;
-
         int bx = 15 + col * (btnW + btnGap), by = 12 + row * (btnH + 4);
         if (bx + btnW <= w - sidebarW - 10) {
             MoveWindow(g_hToolBtns[i], bx, by, btnW, btnH, TRUE);
@@ -2479,7 +2478,6 @@ void ShowSettingsDialog(void) {
 
 
 static int DrawPanelFrame(HDC hdc, const RECT *rc, const char *title, COLORREF fill) {
-
     HBRUSH hb = CreateSolidBrush(fill);
     FillRect(hdc, (RECT *)rc, hb);
     DeleteObject(hb);
@@ -2493,7 +2491,6 @@ static int DrawPanelFrame(HDC hdc, const RECT *rc, const char *title, COLORREF f
     SelectObject(hdc, oldBr);
     DeleteObject(hp);
 
-
     RECT lbar = {rc->left + 1, rc->top + 1, rc->left + 4, rc->bottom - 1};
     HBRUSH abr = CreateSolidBrush(T.accentLt);
     FillRect(hdc, &lbar, abr);
@@ -2505,7 +2502,6 @@ static int DrawPanelFrame(HDC hdc, const RECT *rc, const char *title, COLORREF f
     HGDIOBJ oldFont = SelectObject(hdc, g_fTool);
     TextOut(hdc, rc->left + 10, rc->top + 4, title, (int)strlen(title));
     SelectObject(hdc, oldFont);
-
 
     HPEN sep = CreatePen(PS_SOLID, 1, C_STAT_BD);
     oldPen = SelectObject(hdc, sep);
@@ -2523,7 +2519,6 @@ LRESULT CALLBACK LiveProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-
 
         DrawGrad(hdc, &rc, T.liveBg, RGB(
             GetRValue(T.liveBg) * 2 / 3,
@@ -2560,7 +2555,6 @@ LRESULT CALLBACK LiveProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         Ellipse(hdc, dotCx - 5, dotCy - 5, dotCx + 5, dotCy + 5);
         DeleteObject(dBr);
 
-
         HPEN rule = CreatePen(PS_SOLID, 1, T.accent);
         SelectObject(hdc, rule);
         MoveToEx(hdc, 0, rc.bottom - 1, NULL);
@@ -2594,7 +2588,6 @@ LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC mdc = CreateCompatibleDC(hdc);
         HBITMAP mbm = CreateCompatibleBitmap(hdc, rc.right, rc.bottom);
         HGDIOBJ oldBm = SelectObject(mdc, mbm);
-
 
         HBRUSH hbBg = CreateSolidBrush(C_PROG_BG);
         FillRect(mdc, &rc, hbBg);
@@ -3091,7 +3084,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return (LRESULT)g_brInput;
     }
     case WM_CTLCOLORSTATIC: {
-
         HDC hdc = (HDC)w;
         HWND hc = (HWND)l;
         SetBkMode(hdc, TRANSPARENT);
@@ -3109,7 +3101,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         RECT rc;
         GetClientRect(h, &rc);
         FillRect(hdc, &rc, g_brBg);
-
 
         RECT rp = {10, 4, rc.right - 10, rc.bottom - 10};
         FillRect(hdc, &rp, g_brPanel);
@@ -3145,7 +3136,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (id >= ID_TOOL_BASE && id < ID_TOOL_BASE + NUM_TOOLS) {
             int idx = id - ID_TOOL_BASE;
             BOOL sel = (idx == g_nTool), run = g_Tools[idx].bRunning;
-
 
             COLORREF bgc = sel ? T.btnSel : C_PANEL;
             HBRUSH hb = CreateSolidBrush(bgc);
@@ -3191,7 +3181,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return TRUE;
         }
         if (id == ID_BTN_RUN) {
-
             COLORREF top = dis ? RGB(28, 62, 38)  : C_BTN_RUN_LT;
             COLORREF bot = dis ? RGB(14, 36, 22)  : C_BTN_RUN;
             DrawGrad(hdc, &rc, top, bot, TRUE);
@@ -3213,7 +3202,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return TRUE;
         }
         if (id == ID_BTN_STOP) {
-
             COLORREF top = dis ? RGB(58, 30, 30)  : RGB(175, 55, 55);
             COLORREF bot = dis ? RGB(34, 18, 18)  : C_BTN_STOP;
             DrawGrad(hdc, &rc, top, bot, TRUE);
@@ -3235,7 +3223,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             return TRUE;
         }
         if (id == ID_BTN_CLEAR || id == ID_BTN_EXPORT || id == ID_BTN_PRESET || id == ID_BTN_SETTINGS) {
-
             HBRUSH hb = CreateSolidBrush(C_BTN_NORM);
             FillRect(hdc, &rc, hb); DeleteObject(hb);
             COLORREF hi = RGB(
