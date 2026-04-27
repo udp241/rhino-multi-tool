@@ -1,0 +1,35 @@
+# --- build artifacts (NOT ignored on purpose) ------------------------
+# rhino.o IS committed — it's the compiled resource object windres
+# produces from rhino.rc, and it's needed for the build command shown
+# in the README.
+# RhinoMultiTool.exe IS committed — that's the whole point.
+
+# --- C/MinGW intermediates we don't want -----------------------------
+*.obj
+*.lib
+*.dll
+*.a
+*.exp
+*.pdb
+*.ilk
+
+# Build output if you compile under different names
+*.tmp.exe
+test.exe
+debug.exe
+
+# --- editor / OS -----------------------------------------------------
+.vscode/
+.vs/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- misc ------------------------------------------------------------
+*.bak
+*.orig
+*.log
