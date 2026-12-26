@@ -662,7 +662,13 @@ char* CleanHost(char* in) {
     static __thread char c[256];
     strncpy(c, p, 255); c[255] = 0;
     char* s = strchr(c, '/'); if (s) *s = 0;
-    s = strchr(c, ':'); if (s) *s = 0;
+    if (c[0] == '[') {
+        char* close = strchr(c, ']');
+        if (close) { *close = 0; memmove(c, c + 1, strlen(c + 1) + 1); }
+    } else {
+        s = strchr(c, ':');
+        if (s && !strchr(s + 1, ':')) *s = 0;
+    }
     int l = strlen(c);
     while (l > 0 && (c[l - 1] == ' ' || c[l - 1] == '\r' || c[l - 1] == '\n')) c[--l] = 0;
     return c;
@@ -1280,6 +1286,11 @@ DWORD WINAPI IcmpPingThread(LPVOID lp) {
     char sd[32] = "RhinoPing";
     DWORD rsz = sizeof(ICMP_ECHO_REPLY) + 40;
     char* rb = (char*)malloc(rsz);
+    if (!rb) {
+        Tool_Append(t, CR "  [!] Out of memory" CW "\r\n");
+        IcmpCloseHandle(hIcmp);
+        ts->bRunning = FALSE; UpdateAll(); return 0;
+    }
     IPAddr da = inet_addr(ip);
 
     ts->nPingSeq = 0; ts->nPingOK = 0;
@@ -1292,7 +1303,7 @@ DWORD WINAPI IcmpPingThread(LPVOID lp) {
         ts->nPingSeq++;
         DWORD ret = IcmpSendEcho(hIcmp, da, sd, 32, NULL, rb, rsz, g_Settings.nPingTimeout);
 
-        if (ret > 0) {
+        if (ret > 0 && ((PICMP_ECHO_REPLY)rb)->Status == IP_SUCCESS) {
             PICMP_ECHO_REPLY rp = (PICMP_ECHO_REPLY)rb;
             ts->nPingOK++;
             ts->dLastPing = rp->RoundTripTime;
@@ -1400,11 +1411,15 @@ DWORD WINAPI DnsThread(LPVOID lp) {
     Tool_Append(t, "  " CC "IPv4 (A Records):" CW "\r\n");
     for (p = res; p; p = p->ai_next)
         if (p->ai_family == AF_INET) {
-            char* addr = inet_ntoa(((struct sockaddr_in*)p->ai_addr)->sin_addr);
+            char addr[INET_ADDRSTRLEN], prev[INET_ADDRSTRLEN];
             BOOL dup = FALSE;
             struct addrinfo* q;
-            for (q = res; q != p; q = q->ai_next)
-                if (q->ai_family == AF_INET && strcmp(inet_ntoa(((struct sockaddr_in*)q->ai_addr)->sin_addr), addr) == 0) { dup = TRUE; break; }
+            inet_ntop(AF_INET, &((struct sockaddr_in*)p->ai_addr)->sin_addr, addr, sizeof(addr));
+            for (q = res; q != p; q = q->ai_next) {
+                if (q->ai_family != AF_INET) continue;
+                inet_ntop(AF_INET, &((struct sockaddr_in*)q->ai_addr)->sin_addr, prev, sizeof(prev));
+                if (strcmp(prev, addr) == 0) { dup = TRUE; break; }
+            }
             if (!dup) { sprintf(buf, "    " CG "%s" CW "\r\n", addr); Tool_Append(t, buf); n4++; }
         }
     if (!n4) Tool_Append(t, CD "    (none)" CW "\r\n");
@@ -2130,6 +2145,8 @@ void ExportResults(void) {
             }
             fclose(f);
             MessageBox(g_hWnd, "Results saved!", "Export", MB_OK);
+        } else {
+            MessageBox(g_hWnd, "Could not save results", "Export", MB_OK | MB_ICONERROR);
         }
     }
 }
