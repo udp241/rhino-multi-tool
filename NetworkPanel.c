@@ -48,7 +48,6 @@
 #define PING_HISTORY    100
 #define SETTINGS_MAGIC  0x52484E4F
 
-
 typedef struct {
     int nTheme, nPortTimeout, nPingTimeout, nScanDelay;
     BOOL bShowGraph, bShowHistory, bSoundOnComplete;
@@ -61,7 +60,6 @@ HWND g_hSettingsWnd = NULL;
 BOOL g_bSidebarVisible = TRUE;
 int g_nWinWidth = APP_WIDTH, g_nWinHeight = APP_HEIGHT;
 
-
 typedef struct { COLORREF accent, accentLt, accentGlow, header, header2, btnSel, btnAct, progFg, progGlow, graphLine, liveBg, titleBar; } Theme;
 Theme g_Themes[] = {
     {RGB(150,28,42), RGB(210,55,75), RGB(255,85,105), RGB(70,10,20), RGB(40,6,12), RGB(105,25,40), RGB(28,75,42), RGB(155,38,58), RGB(215,58,78), RGB(195,55,75), RGB(28,8,15), RGB(60,12,20)},
@@ -71,7 +69,6 @@ Theme g_Themes[] = {
     {RGB(180,80,20), RGB(220,120,40), RGB(255,160,70), RGB(70,30,8), RGB(45,18,4), RGB(130,60,20), RGB(28,75,42), RGB(180,90,30), RGB(220,130,50), RGB(200,100,40), RGB(25,12,6), RGB(60,25,10)},
     {RGB(20,130,150), RGB(40,180,200), RGB(70,220,240), RGB(8,50,60), RGB(4,30,38), RGB(18,100,115), RGB(28,75,42), RGB(30,140,160), RGB(50,190,210), RGB(40,170,190), RGB(6,20,24), RGB(10,45,55)}
 };
-
 
 #define C_BG            RGB(8,6,10)
 #define C_PANEL         RGB(18,14,22)
@@ -102,7 +99,6 @@ Theme g_Themes[] = {
 
 #define T g_Themes[g_Settings.nTheme]
 
-
 #define ID_TOOL_BASE    1001
 #define ID_INPUT_HOST   2001
 #define ID_INPUT_PORT   2002
@@ -119,10 +115,8 @@ Theme g_Themes[] = {
 #define ID_TIMER        3001
 #define ID_TIMER_GLOW   3002
 
-
 #define GLOW_CYCLE_MS   1800
 #define GLOW_TICK_MS    50
-
 
 typedef struct {
     volatile BOOL bRunning, bStop;
@@ -132,13 +126,11 @@ typedef struct {
     int nOutLen;
     char szLive[256], szTarget[128];
     int nProgress, nCurPort, nOpenPorts, nScanned, nTotal, nPingSeq, nPingOK;
-
     double dProgress;
     double dLastPing, dMinPing, dMaxPing, dAvgPing, dJitter, dSpeed, dUpstreamAvg;
     DWORD dwStart;
     int nUpstreamOK, nUpstreamTotal;
 } ToolState;
-
 
 HWND g_hWnd, g_hToolBtns[NUM_TOOLS], g_hInputHost, g_hInputPort, g_hInputPort2;
 HWND g_hFocusedEdit = NULL;
@@ -187,7 +179,6 @@ static void ApplyDarkTheme(HWND hwnd) {
     SetWindowTheme(hwnd, L"DarkMode_Explorer", NULL);
 }
 
-
 #define GLOW_MAX_WINDOWS 4
 typedef struct {
     HWND hwnd;
@@ -215,7 +206,6 @@ static BOOL DetectWin11(void) {
     return ovi.dwBuildNumber >= 22000;
 }
 
-
 static void ComputeGlowEndpoints(void) {
     COLORREF a = T.accent;
     BYTE ar = GetRValue(a), ag = GetGValue(a), ab = GetBValue(a);
@@ -225,7 +215,6 @@ static void ComputeGlowEndpoints(void) {
                        ab + (255 - ab) / 2);
     for (int i = 0; i < g_nGlow; i++) g_Glow[i].lastColorref = 0xFFFFFFFF;
 }
-
 
 static double GlowSine01(void) {
     DWORD ms = GetTickCount() % GLOW_CYCLE_MS;
@@ -261,11 +250,9 @@ static void UnregisterGlowWindow(HWND h) {
     }
 }
 
-
 static void GlowTick(void) {
     COLORREF lit = GlowLerp(g_glowDim, g_glowBright, GlowSine01());
     g_glowCurrent = lit;
-
 
     if (g_hSettingsWnd && IsWindow(g_hSettingsWnd)) {
         RECT rc;
@@ -279,7 +266,6 @@ static void GlowTick(void) {
         InvalidateRect(g_hSettingsWnd, &lft, FALSE);
         InvalidateRect(g_hSettingsWnd, &rgt, FALSE);
     }
-
 
     if (!g_bGlowWin11) return;
     HWND fg = GetForegroundWindow();
@@ -299,7 +285,6 @@ void SetDarkTitleBar(HWND hwnd) {
     DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &darkMode, sizeof(darkMode));
     COLORREF captionColor = T.titleBar;
     DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &captionColor, sizeof(captionColor));
-
 }
 
 
@@ -322,7 +307,6 @@ static int CALLBACK OutputWordBreak(wchar_t *lpch, int ichCurrent, int cch, int 
     #undef IP_CH
     return ichCurrent;
 }
-
 
 #define TC_DEFAULT  RGB(248, 244, 252)
 #define TC_DIM      RGB(140, 140, 150)
@@ -359,7 +343,6 @@ static COLORREF ColorForEsc(char c) {
     }
 }
 
-
 static int ColorIdxForEsc(char c) {
     switch (c) {
         case 'W': return 1;
@@ -375,11 +358,9 @@ static int ColorIdxForEsc(char c) {
     }
 }
 
-
 static void WriteColoredChunk(const char* src, int len, COLORREF color) {
     (void)src; (void)len; (void)color;
 }
-
 
 typedef struct {
     const char* data;
@@ -398,16 +379,13 @@ static DWORD CALLBACK RtfStreamCb(DWORD_PTR cookie, LPBYTE pbBuff, LONG cb, LONG
     return 0;
 }
 
-
 static void RenderColored(const char* s) {
     if (!s || !*s || !g_hOutput) return;
-
 
     size_t srcLen = strlen(s);
     size_t cap = 1024 + srcLen * 8;
     char* rtf = (char*)malloc(cap);
     if (!rtf) return;
-
 
     int n = snprintf(rtf, cap,
         "{\\rtf1\\ansi\\ansicpg1252\\deff0"
@@ -427,7 +405,6 @@ static void RenderColored(const char* s) {
 
     int cur = 1;
 
-
     #define PUTC(ch) do {                                         \
         if ((size_t)n + 1 >= cap) {                               \
             cap *= 2;                                             \
@@ -446,13 +423,11 @@ static void RenderColored(const char* s) {
     for (size_t i = 0; i < srcLen; i++) {
         unsigned char b = (unsigned char)s[i];
 
-
         if (b == 0x01 && i + 1 < srcLen) {
             int idx = ColorIdxForEsc(s[i + 1]);
             if (idx != cur) {
                 char sw[16];
                 int sl = snprintf(sw, sizeof(sw), "\\cf%d ", idx);
-
                 if ((size_t)(n + sl + 1) >= cap) {
                     cap = (size_t)(n + sl + 1) * 2;
                     char* t = (char*)realloc(rtf, cap);
@@ -467,16 +442,12 @@ static void RenderColored(const char* s) {
             continue;
         }
 
-
         if (b == '\r') continue;
         if (b == '\n') { PUTS("\\par\n"); continue; }
 
-
         if (b == '\\' || b == '{' || b == '}') { PUTC('\\'); PUTC((char)b); continue; }
 
-
         if (b >= 0x20 && b < 0x80) { PUTC((char)b); continue; }
-
 
         char he[8];
         int hl = snprintf(he, sizeof(he), "\\'%02X", b);
@@ -492,7 +463,6 @@ static void RenderColored(const char* s) {
     #undef PUTS
     #undef PUTC
 
-
     if ((size_t)(n + 4) >= cap) {
         cap = (size_t)(n + 4) + 8;
         char* t = (char*)realloc(rtf, cap);
@@ -501,7 +471,6 @@ static void RenderColored(const char* s) {
     }
     rtf[n++] = '}';
     rtf[n]   = 0;
-
 
     SendMessage(g_hOutput, EM_SETSEL, (WPARAM)MAXLONG, (LPARAM)MAXLONG);
 
@@ -519,7 +488,6 @@ static void RenderColored(const char* s) {
 
     free(rtf);
 }
-
 
 static void Trace(const char* fmt, ...) {
     char path[MAX_PATH];
@@ -556,7 +524,6 @@ void Tool_Append(int t, const char* s) {
     }
 }
 
-
 void Tool_AppendQuiet(int t, const char* s) {
     ToolState* ts = &g_Tools[t];
     EnterCriticalSection(&ts->cs);
@@ -578,7 +545,6 @@ void Tool_Clear(int t) {
     LeaveCriticalSection(&ts->cs);
     if (t == g_nTool) {
         SetWindowText(g_hOutput, "");
-
         CHARFORMAT cf = {0};
         cf.cbSize = sizeof(CHARFORMAT);
         cf.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE;
@@ -596,7 +562,6 @@ void Tool_Live(int t, const char* s) {
 
 void Tool_Prog(int t, int p) {
     g_Tools[t].nProgress = p;
-
     g_Tools[t].dProgress = -1.0;
     if (t == g_nTool) InvalidateRect(g_hProgress, NULL, FALSE);
 }
@@ -625,15 +590,12 @@ void UpdateAll(void) {
     for (int i = 0; i < NUM_TOOLS; i++) InvalidateRect(g_hToolBtns[i], NULL, FALSE);
 }
 
-
 static void ShowWatermarkIfEmpty(int t) {
     if (g_Tools[t].nOutLen > 0) return;
-
     if (g_Tools[t].bRunning) return;
     if (!g_hOutput) return;
 
     SetWindowText(g_hOutput, "");
-
 
     char buf[512];
     snprintf(buf, sizeof(buf),
@@ -644,13 +606,11 @@ static void ShowWatermarkIfEmpty(int t) {
 
     SendMessage(g_hOutput, EM_SETSEL, 0, 0);
 
-
     PARAFORMAT pf = {0};
     pf.cbSize = sizeof(pf);
     pf.dwMask = PFM_ALIGNMENT;
     pf.wAlignment = PFA_CENTER;
     SendMessage(g_hOutput, EM_SETPARAFORMAT, 0, (LPARAM)&pf);
-
 
     CHARFORMAT cf = {0};
     cf.cbSize = sizeof(CHARFORMAT);
@@ -662,17 +622,14 @@ static void ShowWatermarkIfEmpty(int t) {
 
     SendMessage(g_hOutput, EM_REPLACESEL, FALSE, (LPARAM)buf);
 
-
     SendMessage(g_hOutput, EM_SETSEL, 0, 0);
 }
 
 void UpdateUI(int t) {
     EnableWindow(g_hBtnRun, !g_Tools[t].bRunning);
     EnableWindow(g_hBtnStop, g_Tools[t].bRunning);
-
     SetWindowText(g_hOutput, "");
     if (g_Tools[t].nOutLen > 0) {
-
         PARAFORMAT pf = {0};
         pf.cbSize = sizeof(pf);
         pf.dwMask = PFM_ALIGNMENT;
@@ -687,7 +644,6 @@ void UpdateUI(int t) {
         cf.yHeight = 200;
         strcpy(cf.szFaceName, "Consolas");
         SendMessage(g_hOutput, EM_SETCHARFORMAT, SCF_DEFAULT, (LPARAM)&cf);
-
 
         RenderColored(g_Tools[t].szOutput);
         SendMessage(g_hOutput, WM_VSCROLL, SB_BOTTOM, 0);
@@ -947,7 +903,6 @@ void LayoutControls(int w, int h) {
     int iy = liveY + 55;
     int inputW = min(contentW - 230, 550);
 
-
     MoveWindow(g_hLblHost, 20, iy, 80, 16, TRUE);
     MoveWindow(g_hInputHost, 20, iy + 18, inputW, 32, TRUE);
     MoveWindow(g_hLblPort, inputW + 35, iy, 60, 16, TRUE);
@@ -1121,7 +1076,6 @@ DWORD WINAPI PortScanThread(LPVOID lp) {
         Sleep(delay);
     }
 
-
     int waited = 0;
     while (g_nScanned < ts->nTotal && waited < g_Settings.nPortTimeout + 2000) {
         Sleep(100);
@@ -1153,7 +1107,6 @@ DWORD WINAPI PortScanThread(LPVOID lp) {
     if (t == g_nTool) UpdateUI(t);
     return 0;
 }
-
 
 DWORD WINAPI TcpPingThread(LPVOID lp) {
     int t = (int)(INT_PTR)lp;
@@ -1311,14 +1264,12 @@ DWORD WINAPI IcmpPingThread(LPVOID lp) {
         ts->bRunning = FALSE; UpdateAll(); return 0;
     }
 
-
     Tool_Append(t,
         "\r\n"
         CC "  ****************************************************************\r\n"
         CC "  *" CW "                     Rhino's ICMP Ping Tool                    " CC "*\r\n"
         CC "  ****************************************************************\r\n"
         CD "    icmp v1.0 - Copyright (c) 2026 @rhino241" CW "\r\n\r\n");
-
 
     if (strcmp(h, ip) != 0)
         snprintf(buf, sizeof(buf), "  Pinging " CY "%s" CW " [" CY "%s" CW "] with " CY "32" CW " bytes of data:\r\n\r\n", h, ip);
@@ -1376,7 +1327,6 @@ DWORD WINAPI IcmpPingThread(LPVOID lp) {
 
     free(rb);
     IcmpCloseHandle(hIcmp);
-
 
     double loss = ts->nPingSeq > 0 ? (1.0 - (double)ts->nPingOK / ts->nPingSeq) * 100 : 0;
     int failed = ts->nPingSeq - ts->nPingOK;
@@ -1451,7 +1401,6 @@ DWORD WINAPI DnsThread(LPVOID lp) {
     for (p = res; p; p = p->ai_next)
         if (p->ai_family == AF_INET) {
             char* addr = inet_ntoa(((struct sockaddr_in*)p->ai_addr)->sin_addr);
-
             BOOL dup = FALSE;
             struct addrinfo* q;
             for (q = res; q != p; q = q->ai_next)
@@ -1470,7 +1419,6 @@ DWORD WINAPI DnsThread(LPVOID lp) {
             n6++;
         }
     if (!n6) Tool_Append(t, CD "    (none)" CW "\r\n");
-
 
     if (n4 > 0) {
         Tool_Append(t, "\r\n  " CC "Reverse DNS:" CW "\r\n");
@@ -1526,7 +1474,6 @@ static int DohResolveA(const char* hostname, char* out, int outSize) {
     InternetCloseHandle(hNet);
     Trace("DoH: received %lu bytes", tot);
     if (tot == 0) return -1;
-
 
     const char* p = strstr(resp, "\"Answer\"");
     if (!p) { Trace("DoH: no Answer block in response"); return -1; }
@@ -1662,7 +1609,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
         Tool_Append(t, buf);
     }
 
-
     Tool_Live(t, "DoH resolving ip-api.com...");
     ts->nProgress = 15;
 
@@ -1674,7 +1620,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
         if (t == g_nTool) UpdateUI(t);
         return 0;
     }
-
 
     Tool_Live(t, "Fetching ip-api.com data...");
     ts->nProgress = 40;
@@ -1695,7 +1640,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
         return 0;
     }
 
-
     char v_status[16] = "";
     ExtractJson(json, "status", v_status, 16);
     if (strcmp(v_status, "success") != 0) {
@@ -1708,7 +1652,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
         if (t == g_nTool) UpdateUI(t);
         return 0;
     }
-
 
     char v_query[64] = "", v_continent[32] = "", v_country[64] = "", v_ccode[8] = "";
     char v_region[16] = "", v_rname[64] = "", v_city[64] = "", v_zip[16] = "";
@@ -1740,7 +1683,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
     ExtractJson(json, "hosting",     v_hosting,    8);
     free(json);
 
-
     Tool_Live(t, "Fetching prefix...");
     ts->nProgress = 85;
 
@@ -1760,7 +1702,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
             InternetCloseHandle(hNet);
         }
     }
-
 
     Tool_AppendQuiet(t, "  " CC "-- Network --" CW "\r\n");
     sprintf(buf, "  IP Address           " CD ":" CW " " CY "%s" CW "\r\n", *v_query ? v_query : ip); Tool_AppendQuiet(t, buf);
@@ -1784,7 +1725,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
     if (*v_tz)       { sprintf(buf, "  Timezone             " CD ":" CW " " CD "%s" CW "\r\n", v_tz);        Tool_AppendQuiet(t, buf); }
     if (*v_offset)   { sprintf(buf, "  UTC Offset (sec)     " CD ":" CW " " CD "%s" CW "\r\n", v_offset);    Tool_AppendQuiet(t, buf); }
     if (*v_currency) { sprintf(buf, "  Currency             " CD ":" CW " " CD "%s" CW "\r\n", v_currency); Tool_AppendQuiet(t, buf); }
-
 
     int isMobile  = (strcmp(v_mobile,  "true") == 0);
     int isProxy   = (strcmp(v_proxy,   "true") == 0);
@@ -1818,7 +1758,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
 
 
 static char* FetchAPI(HINTERNET hNet, const char* url, DWORD maxSize) {
-
     const char* hdrs = "Accept-Encoding: identity\r\nAccept: application/json\r\n";
     HINTERNET hUrl = InternetOpenUrl(hNet, url, hdrs, (DWORD)strlen(hdrs),
         INTERNET_FLAG_SECURE | INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_PRAGMA_NOCACHE, 0);
@@ -1831,11 +1770,9 @@ static char* FetchAPI(HINTERNET hNet, const char* url, DWORD maxSize) {
     buf[tot] = 0;
     InternetCloseHandle(hUrl);
     if (tot == 0) { free(buf); return NULL; }
-
     if (buf[0] != '{' && buf[0] != '[') { free(buf); return NULL; }
     return buf;
 }
-
 
 static void Sanitize(char* s) {
     char* r = s, *w = s;
@@ -1845,7 +1782,6 @@ static void Sanitize(char* s) {
     }
     *w = 0;
 }
-
 
 static void JsonStr(const char* start, const char* end, const char* key, char* out, int sz) {
     out[0] = 0;
@@ -1891,7 +1827,6 @@ static void JsonStr(const char* start, const char* end, const char* key, char* o
     }
 }
 
-
 static void GetHolderName(HINTERNET hNet, int asn, char* name, int nameSz) {
     name[0] = 0;
     char url[256];
@@ -1899,12 +1834,10 @@ static void GetHolderName(HINTERNET hNet, int asn, char* name, int nameSz) {
     char* json = FetchAPI(hNet, url, 16384);
     if (!json) return;
 
-
     char* data = strstr(json, "\"data\"");
     if (data) {
         char* block = strchr(data, '{');
         if (block) {
-
             int depth = 0;
             char* blockEnd = block;
             for (char* p = block; *p; p++) {
@@ -1917,7 +1850,6 @@ static void GetHolderName(HINTERNET hNet, int asn, char* name, int nameSz) {
     free(json);
     Sanitize(name);
 }
-
 
 static int PrefixSize24(const char* prefix) {
     const char* slash = strchr(prefix, '/');
@@ -1953,7 +1885,6 @@ static int IsTier1(int asn) {
     return 0;
 }
 
-
 static int ParsePrefixUpstreams(const char* json, int originASN, int* out, int maxOut) {
     typedef struct { int asn; int hits; } ASCount;
     ASCount tally[512];
@@ -1982,14 +1913,12 @@ static int ParsePrefixUpstreams(const char* json, int originASN, int* out, int m
         }
 
         if (pathLen >= 2) {
-
             int hasTier1 = 0;
             for (int i = 0; i < pathLen; i++) {
                 if (IsTier1(path[i])) { hasTier1 = 1; break; }
             }
 
             if (hasTier1) {
-
                 int upstream = 0;
                 for (int i = pathLen - 1; i >= 0; i--) {
                     if (path[i] != originASN) { upstream = path[i]; break; }
@@ -2009,7 +1938,6 @@ static int ParsePrefixUpstreams(const char* json, int originASN, int* out, int m
         }
         pos = end + 1;
     }
-
 
     for (int i = 1; i < nTally; i++) {
         ASCount tmp = tally[i];
@@ -2053,7 +1981,6 @@ DWORD WINAPI UpstreamThread(LPVOID lp) {
     HINTERNET hNet = InternetOpen("Rhino/12.0", INTERNET_OPEN_TYPE_DIRECT, NULL, NULL, 0);
     if (!hNet) { Tool_Append(t, CR "  [!] Network init failed" CW "\r\n"); ts->bRunning = FALSE; UpdateAll(); return 0; }
 
-
     Tool_Live(t, "Looking up prefix...");
     ts->nProgress = 5;
 
@@ -2088,7 +2015,6 @@ DWORD WINAPI UpstreamThread(LPVOID lp) {
 
     if (ts->bStop) { InternetCloseHandle(hNet); ts->bRunning = FALSE; UpdateAll(); return 0; }
 
-
     Tool_Live(t, "Looking up ASN holder...");
     ts->nProgress = 15;
     char holderName[128] = "";
@@ -2096,7 +2022,6 @@ DWORD WINAPI UpstreamThread(LPVOID lp) {
 
     ts->nOpenPorts = originASN;
     int num24s = PrefixSize24(prefix);
-
 
     Tool_Append(t, "\r\n  " CC "ORIGIN" CW "\r\n");
     Tool_Append(t, CD "  ============================================" CW "\r\n");
@@ -2107,7 +2032,6 @@ DWORD WINAPI UpstreamThread(LPVOID lp) {
     Tool_Append(t, CD "  ============================================" CW "\r\n\r\n");
 
     if (ts->bStop) { InternetCloseHandle(hNet); ts->bRunning = FALSE; UpdateAll(); return 0; }
-
 
     Tool_Live(t, "Fetching BGP paths...");
     ts->nProgress = 25;
@@ -2156,7 +2080,6 @@ DWORD WINAPI UpstreamThread(LPVOID lp) {
 
     InternetCloseHandle(hNet);
 
-
     Tool_Append(t, "\r\n  ============================================\r\n");
     if (*holderName)
         snprintf(buf, sizeof(buf), "  AS%d - %.60s\r\n", originASN, holderName);
@@ -2198,7 +2121,6 @@ void ExportResults(void) {
     if (GetSaveFileName(&ofn)) {
         FILE* f = fopen(fn, "w");
         if (f) {
-
             for (int i = 0; i < ts->nOutLen; i++) {
                 if ((unsigned char)ts->szOutput[i] == 0x01 && i + 1 < ts->nOutLen) {
                     i++;
@@ -2254,7 +2176,6 @@ void StartTool(void) {
     ts->dMaxPing = 0;
 
     Tool_Clear(t);
-
     if (t == g_nTool) {
         SetWindowText(g_hOutput, "");
         PARAFORMAT pf = {0};
@@ -2382,7 +2303,6 @@ LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 g_Settings.bToolVisible[i] = SendMessage(hToolChks[i], BM_GETCHECK, 0, 0) == BST_CHECKED;
             SaveSettings();
             SetDarkTitleBar(g_hWnd);
-
             ComputeGlowEndpoints();
             GlowTick();
             LayoutControls(g_nWinWidth, g_nWinHeight);
@@ -2419,7 +2339,6 @@ LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HBRUSH hb = CreateSolidBrush(C_SETTINGS_BG);
         FillRect(hdc, &rc, hb);
         DeleteObject(hb);
-
         COLORREF bc = (GetForegroundWindow() == h) ? g_glowCurrent : g_glowDim;
         if (bc == RGB(0,0,0)) bc = T.accent;
         HPEN hp = CreatePen(PS_SOLID, 2, bc);
@@ -2431,7 +2350,6 @@ LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_ERASEBKGND: {
-
         HDC hdc = (HDC)w;
         RECT rc;
         GetClientRect(h, &rc);
@@ -2482,7 +2400,6 @@ static int DrawPanelFrame(HDC hdc, const RECT *rc, const char *title, COLORREF f
     FillRect(hdc, (RECT *)rc, hb);
     DeleteObject(hb);
 
-
     HPEN hp = CreatePen(PS_SOLID, 1, C_STAT_BD);
     HGDIOBJ oldPen = SelectObject(hdc, hp);
     HGDIOBJ oldBr  = SelectObject(hdc, GetStockObject(NULL_BRUSH));
@@ -2495,7 +2412,6 @@ static int DrawPanelFrame(HDC hdc, const RECT *rc, const char *title, COLORREF f
     HBRUSH abr = CreateSolidBrush(T.accentLt);
     FillRect(hdc, &lbar, abr);
     DeleteObject(abr);
-
 
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, T.accentLt);
@@ -2528,7 +2444,6 @@ LRESULT CALLBACK LiveProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         ToolState* ts = &g_Tools[g_nTool];
         BOOL running = ts->bRunning;
         BOOL hasLive = *ts->szLive != 0;
-
 
         COLORREF dotC;
         if (running) {
@@ -2575,7 +2490,6 @@ LRESULT CALLBACK LiveProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_ERASEBKGND) {
-
         return 1;
     }
     if (m == WM_PAINT) {
@@ -2583,7 +2497,6 @@ LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-
 
         HDC mdc = CreateCompatibleDC(hdc);
         HBITMAP mbm = CreateCompatibleBitmap(hdc, rc.right, rc.bottom);
@@ -2593,7 +2506,6 @@ LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         FillRect(mdc, &rc, hbBg);
         DeleteObject(hbBg);
 
-
         HPEN shad = CreatePen(PS_SOLID, 1, RGB(
             GetRValue(C_PROG_BG) * 2 / 3,
             GetGValue(C_PROG_BG) * 2 / 3,
@@ -2602,7 +2514,6 @@ LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         MoveToEx(mdc, 0, 0, NULL); LineTo(mdc, rc.right, 0);
         SelectObject(mdc, oldP);
         DeleteObject(shad);
-
 
         double frac;
         if (g_Tools[g_nTool].dProgress >= 0.0)
@@ -2618,11 +2529,9 @@ LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             rf.bottom -= 1;
             int fullW = rc.right - rc.left;
             int w = (int)(fullW * frac + 0.5);
-
             if (w < 1 && frac > 0.0) w = 1;
             rf.right = rc.left + w;
             DrawGrad(mdc, &rf, T.progFg, T.progGlow, FALSE);
-
             if (rf.bottom - rf.top > 4) {
                 RECT glow = {rf.left, rf.bottom - 2, rf.right, rf.bottom};
                 HBRUSH gBr = CreateSolidBrush(T.accentLt);
@@ -2630,7 +2539,6 @@ LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 DeleteObject(gBr);
             }
         }
-
 
         char txt[16];
         double pctF = frac * 100.0;
@@ -2645,7 +2553,6 @@ LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         DrawText(mdc, txt, -1, &rshadow, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         SetTextColor(mdc, frac > 0.0 ? C_TEXT : C_TEXT_DIM);
         DrawText(mdc, txt, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
 
         BitBlt(hdc, 0, 0, rc.right, rc.bottom, mdc, 0, 0, SRCCOPY);
 
@@ -2720,7 +2627,6 @@ LRESULT CALLBACK ActProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         int y = cy, cnt = 0;
         for (int i = 0; i < NUM_TOOLS; i++) {
             if (g_Tools[i].bRunning) {
-
                 RECT rd = {10, y + 3, 16, y + 9};
                 HBRUSH hg = CreateSolidBrush(C_TEXT_RUN);
                 FillRect(hdc, &rd, hg);
@@ -2745,7 +2651,6 @@ LRESULT CALLBACK GraphProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         RECT rc;
         GetClientRect(h, &rc);
         int cy = DrawPanelFrame(hdc, &rc, "GRAPH", C_GRAPH_BG);
-
 
         HPEN hp = CreatePen(PS_SOLID, 1, C_GRAPH_GRID);
         SelectObject(hdc, hp);
@@ -2984,7 +2889,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         g_hBtnSettings = CreateWindow("BUTTON", "SETTINGS", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 75, 40, h, (HMENU)ID_BTN_SETTINGS, hi, NULL);
         g_hProgress    = CreateWindow("Prog", "", WS_CHILD | WS_VISIBLE, 0, 0, 200, 30, h, (HMENU)ID_PROGRESS, hi, NULL);
 
-
         g_hOutput = CreateWindowEx(0, "RICHEDIT50W", "",
             WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | ES_NOHIDESEL,
             0, 0, 400, 300, h, (HMENU)ID_OUTPUT, hi, NULL);
@@ -3005,9 +2909,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         }
         SendMessage(g_hOutput, EM_SETLIMITTEXT, MAX_OUTPUT, 0);
 
-
         ApplyDarkTheme(g_hOutput);
-
         SendMessage(g_hOutput, EM_SETWORDBREAKPROC, 0, (LPARAM)OutputWordBreak);
         ApplyDarkTheme(g_hInputHost);
         ApplyDarkTheme(g_hInputPort);
@@ -3015,7 +2917,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
         LoadSettings();
         SetDarkTitleBar(h);
-
         g_bGlowWin11 = DetectWin11();
         ComputeGlowEndpoints();
         RegisterGlowWindow(h);
@@ -3044,7 +2945,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_COMMAND: {
         int id = LOWORD(w);
         int notif = HIWORD(w);
-
 
         if ((id == ID_INPUT_HOST || id == ID_INPUT_PORT || id == ID_INPUT_PORT2) &&
             (notif == EN_SETFOCUS || notif == EN_KILLFOCUS))
@@ -3149,12 +3049,10 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
             int textShift = 0;
             if (run) {
-
                 DWORD tick = GetTickCount() % 1200;
                 double pt = (sin((double)tick / 1200.0 * 6.2831853) + 1.0) * 0.5;
                 COLORREF dotC = GlowLerp(RGB(28, 90, 40), C_TEXT_RUN, pt);
                 int cy = (rc.top + rc.bottom) / 2;
-
                 COLORREF halo = RGB(
                     (GetRValue(dotC) + GetRValue(bgc) * 2) / 3,
                     (GetGValue(dotC) + GetGValue(bgc) * 2) / 3,
@@ -3164,7 +3062,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 SelectObject(hdc, hBr);
                 Ellipse(hdc, rc.left + 6, cy - 6, rc.left + 18, cy + 6);
                 DeleteObject(hBr);
-
                 HBRUSH dBr = CreateSolidBrush(dotC);
                 SelectObject(hdc, dBr);
                 Ellipse(hdc, rc.left + 8, cy - 4, rc.left + 16, cy + 4);
@@ -3254,7 +3151,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         POINT pt = { (short)LOWORD(l), (short)HIWORD(l) };
         HMENU hMenu = CreatePopupMenu();
         if (target == g_hOutput) {
-
             DWORD selStart = 0, selEnd = 0;
             SendMessage(g_hOutput, EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
             BOOL hasSel = (selStart != selEnd);
@@ -3265,7 +3161,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (cmd == 1) SendMessage(g_hOutput, WM_COPY, 0, 0);
             else if (cmd == 2) SendMessage(g_hOutput, EM_SETSEL, 0, -1);
         } else if (target == g_hInputHost || target == g_hInputPort || target == g_hInputPort2) {
-
             DWORD selStart = 0, selEnd = 0;
             SendMessage(target, EM_GETSEL, (WPARAM)&selStart, (LPARAM)&selEnd);
             BOOL hasSel = (selStart != selEnd);
@@ -3313,7 +3208,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
-
     {
         char path[MAX_PATH];
         if (GetTempPathA(MAX_PATH, path)) {
@@ -3325,7 +3219,6 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     Trace("=== Rhino Multi Tool v12.1 startup ===");
     INITCOMMONCONTROLSEX ic = {sizeof(ic), ICC_STANDARD_CLASSES | ICC_BAR_CLASSES};
     InitCommonControlsEx(&ic);
-
     HMODULE hRich = LoadLibrary("Msftedit.dll");
     if (!hRich) hRich = LoadLibrary("Riched20.dll");
     EnableDarkScrollbars();
@@ -3341,7 +3234,6 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     int y = (GetSystemMetrics(SM_CYSCREEN) - APP_HEIGHT) / 2;
     HWND h = CreateWindowEx(0, "RhinoMT", "Rhino's Multi Tool v12.1",
         WS_OVERLAPPEDWINDOW, x, y, APP_WIDTH, APP_HEIGHT, NULL, NULL, hi, NULL);
-
     HICON hIconBig = LoadIcon(hi, MAKEINTRESOURCE(101));
     HICON hIconSmall = (HICON)LoadImage(hi, MAKEINTRESOURCE(101), IMAGE_ICON, 16, 16, 0);
     if (hIconBig) SendMessage(h, WM_SETICON, ICON_BIG, (LPARAM)hIconBig);
@@ -3350,7 +3242,6 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     UpdateWindow(h);
     MSG m;
     while (GetMessage(&m, NULL, 0, 0)) {
-
         if (m.message == WM_KEYDOWN && m.wParam == 'A' && (GetKeyState(VK_CONTROL) & 0x8000) && m.hwnd == g_hOutput) {
             SendMessage(g_hOutput, EM_SETSEL, 0, -1);
             continue;
