@@ -160,6 +160,7 @@ typedef struct { const char* name; int start, end; } PortPreset;
 PortPreset g_Presets[] = {{"Common",1,1024}, {"Web",80,8443}, {"DB",3306,5432}, {"Full",1,65535}, {"Top100",1,100}, {"SSH",20,22}};
 
 
+void UpdateUI(int t);
 static char* FetchAPI(HINTERNET hNet, const char* url, DWORD maxSize);
 static void  GetHolderName(HINTERNET hNet, int asn, char* name, int nameSz);
 static void  JsonStr(const char* start, const char* end, const char* key, char* out, int sz);
@@ -509,30 +510,38 @@ static void Trace(const char* fmt, ...) {
     fclose(f);
 }
 
-void Tool_Append(int t, const char* s) {
+
+static BOOL AddOutput(int t, const char* s) {
     ToolState* ts = &g_Tools[t];
+    int n = strlen(s), cut = 0;
     EnterCriticalSection(&ts->cs);
-    int n = strlen(s);
+    if (ts->nOutLen + n >= MAX_OUTPUT - 1 && ts->nOutLen > MAX_OUTPUT / 4) {
+        char* line = strchr(ts->szOutput + MAX_OUTPUT / 4, '\n');
+        cut = line ? line + 1 - ts->szOutput : ts->nOutLen;
+        ts->nOutLen -= cut;
+        memmove(ts->szOutput, ts->szOutput + cut, ts->nOutLen + 1);
+    }
     if (ts->nOutLen + n < MAX_OUTPUT - 1) {
         strcpy(ts->szOutput + ts->nOutLen, s);
         ts->nOutLen += n;
     }
     LeaveCriticalSection(&ts->cs);
-    if (t == g_nTool) {
+    return cut > 0;
+}
+
+void Tool_Append(int t, const char* s) {
+    BOOL trimmed = AddOutput(t, s);
+    if (t != g_nTool) return;
+    if (trimmed) {
+        UpdateUI(t);
+    } else {
         RenderColored(s);
         SendMessage(g_hOutput, WM_VSCROLL, SB_BOTTOM, 0);
     }
 }
 
 void Tool_AppendQuiet(int t, const char* s) {
-    ToolState* ts = &g_Tools[t];
-    EnterCriticalSection(&ts->cs);
-    int n = strlen(s);
-    if (ts->nOutLen + n < MAX_OUTPUT - 1) {
-        strcpy(ts->szOutput + ts->nOutLen, s);
-        ts->nOutLen += n;
-    }
-    LeaveCriticalSection(&ts->cs);
+    AddOutput(t, s);
 }
 
 void Tool_Clear(int t) {
@@ -577,6 +586,8 @@ void AddHistory(const char* target, const char* tool, const char* result) {
 }
 
 void UpdateAll(void) {
+    EnableWindow(g_hBtnRun, !g_Tools[g_nTool].bRunning);
+    EnableWindow(g_hBtnStop, g_Tools[g_nTool].bRunning);
     InvalidateRect(g_hLive, NULL, FALSE);
     InvalidateRect(g_hProgress, NULL, FALSE);
     if (g_bSidebarVisible) {
@@ -626,8 +637,6 @@ static void ShowWatermarkIfEmpty(int t) {
 }
 
 void UpdateUI(int t) {
-    EnableWindow(g_hBtnRun, !g_Tools[t].bRunning);
-    EnableWindow(g_hBtnStop, g_Tools[t].bRunning);
     SetWindowText(g_hOutput, "");
     if (g_Tools[t].nOutLen > 0) {
         PARAFORMAT pf = {0};
@@ -2125,6 +2134,7 @@ void ExportResults(void) {
     struct tm* tm = localtime(&now);
     sprintf(fn, "Rhino_%s_%04d%02d%02d_%02d%02d%02d.txt", g_szTools[g_nTool],
             tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
+    for (char* p = fn; *p; p++) if (*p == '/') *p = '-';
     OPENFILENAME ofn = {0};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = g_hWnd;
