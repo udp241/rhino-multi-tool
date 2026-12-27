@@ -13,7 +13,7 @@
 #include <unistd.h>
 #include <gtk/gtk.h>
 
-#define APP_TITLE       "Rhino's Multi Tool v12.1"
+#define APP_TITLE       "Rhino's Multi Tool v12.2"
 #define APP_WIDTH       1504
 #define APP_HEIGHT      940
 #define MIN_WIDTH       884
@@ -76,7 +76,7 @@ static const Theme g_Themes[NUM_THEMES] = {
 #define C_HIDDEN_BG     RGB(15,10,18)
 #define C_HIDDEN_TEXT   RGB(80,60,90)
 
-
+/* colour codes inside the output text */
 #define CC "\x01" "C"
 #define CY "\x01" "Y"
 #define CG "\x01" "G"
@@ -96,7 +96,7 @@ typedef struct {
     gboolean bRunning, bRedraw;
     GCancellable *stop;
     GString *output;
-    gsize nShown;
+    gsize nShown;                       /* how much of it is on screen */
     char szLive[256], szTarget[256];
     int nPort1, nPort2;
     int nProgress, nOpenPorts, nScanned, nTotal, nPingSeq, nPingOK, nUpstreamOK, nUpstreamTotal;
@@ -108,7 +108,7 @@ static GtkWidget *g_hLblHost, *g_hLblPort, *g_hLblPort2, *g_hOutput, *g_hScroll,
 static GtkWidget *g_hStats, *g_hActivity, *g_hGraph, *g_hQuality, *g_hJitter, *g_hSysInfo, *g_hHistory;
 static GtkAllocation g_Area;
 
-static GMutex g_cs;
+static GMutex g_cs;                     /* everything the tool threads touch */
 static ToolState g_Tools[NUM_TOOLS];
 static guint g_nRefresh;
 static double g_dPingHist[PING_HISTORY];
@@ -134,7 +134,7 @@ extern const guint8 g_Icon[] __asm__("g_Icon"), g_IconEnd[] __asm__("g_IconEnd")
 
 static gboolean OnRefresh(gpointer data);
 
-
+/* call with g_cs held */
 static void Refresh(void) {
     if (!g_nRefresh) g_nRefresh = g_idle_add(OnRefresh, NULL);
 }
@@ -210,7 +210,7 @@ static gboolean Beep(gpointer data) {
     return G_SOURCE_REMOVE;
 }
 
-
+/* the last thing every tool does */
 static gpointer Finish(ToolState *ts, gboolean ok) {
     gboolean stopped = g_cancellable_is_cancelled(ts->stop);
     if (!ok && stopped) Tool_Append(ts, CD "  Stopped" CW "\n");
@@ -386,7 +386,7 @@ static gpointer PortScanThread(gpointer data) {
     return Finish(ts, TRUE);
 }
 
-
+/* both of these return the time in ms, or -1 */
 static double TcpPing(const char *ip, int port, int timeout) {
     double t1 = Now(), ms = -1;
     struct pollfd fd = {StartConnect(ip, port), POLLOUT, 0};
@@ -415,7 +415,7 @@ static double IcmpPing(int s, int seq, int timeout, int *ttl) {
         ssize_t n = recvmsg(s, &msg, 0);
         double ms = Now() - t1;
         if (n < 0) return -1;
-
+        /* some NATs answer for dead hosts, so the payload has to match too */
         if (n != sizeof(in) || in.h.type != ICMP_ECHOREPLY || in.h.un.echo.sequence != out.h.un.echo.sequence ||
             memcmp(in.data, out.data, sizeof(in.data))) continue;
         for (struct cmsghdr *c = CMSG_FIRSTHDR(&msg); c; c = CMSG_NXTHDR(&msg, c))
@@ -571,7 +571,7 @@ static void Unchunk(GString *s) {
     g_string_truncate(s, w - s->str);
 }
 
-
+/* returns the body, or NULL if there was no JSON */
 static char *HttpGet(ToolState *ts, const char *host, const char *ip, gboolean tls, const char *path, gsize max) {
     GSocketClient *client = g_socket_client_new();
     GSocketConnection *conn;
@@ -610,7 +610,7 @@ static char *HttpGet(ToolState *ts, const char *host, const char *ip, gboolean t
     return g_string_free(buf, FALSE);
 }
 
-
+/* the first "key" after json: a string, a number, or the first item of a list */
 static void JsonStr(const char *json, const char *key, char *out, int sz) {
     char *pat = g_strdup_printf("\"%s\"", key);
     const char *f = json ? strstr(json, pat) : NULL;
@@ -632,7 +632,7 @@ static void JsonStr(const char *json, const char *key, char *out, int sz) {
     g_free(pat);
 }
 
-
+/* ip-api.com is often sinkholed in hosts, so ask 1.1.1.1 for the address */
 static gboolean DohResolveA(ToolState *ts, const char *host, char *ip, int sz) {
     char *path = g_strdup_printf("/dns-query?name=%s&type=A", host);
     char *json = HttpGet(ts, "1.1.1.1", NULL, TRUE, path, 65536);
@@ -742,7 +742,7 @@ static int PrefixSize24(const char *prefix) {
 }
 
 static gboolean IsTier1(int asn) {
-
+    /* AS6939 (HE) is IPv6-only tier 1, excluded for IPv4 */
     static const int tier1[] = {174, 701, 1299, 2914, 3257, 3320, 3356, 3491, 5511, 6453, 6461, 6762, 6830, 7018, 12956};
     for (int i = 0; i < G_N_ELEMENTS(tier1); i++)
         if (tier1[i] == asn) return TRUE;
@@ -990,7 +990,7 @@ static void DrawDot(cairo_t *cr, double x, double y, double r, int color, int bg
     cairo_fill(cr);
 }
 
-
+/* centred in the box, or starting at x, y if w or h is 0 */
 static void DrawStr(cairo_t *cr, int font, int color, double x, double y, double w, double h, const char *fmt, ...) {
     PangoLayout *l = pango_cairo_create_layout(cr);
     PangoFontDescription *fd = pango_font_description_new();
@@ -1261,7 +1261,7 @@ static void ShowWatermark(void) {
     g_free(s);
 }
 
-
+/* bring the window up to date with what the threads did */
 static gboolean OnRefresh(gpointer data) {
     ToolState *ts = &g_Tools[g_nTool];
     GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(g_hScroll));
@@ -1452,7 +1452,7 @@ static gboolean IsOtherChar(gunichar c, gpointer data) {
     return !IsAddrChar(c, NULL);
 }
 
-
+/* double click selects a whole IP or hostname */
 static gboolean OutputWord(GtkTextView *w, GtkTextExtendSelection how, GtkTextIter *at, GtkTextIter *start, GtkTextIter *end, gpointer data) {
     if (how != GTK_TEXT_EXTEND_SELECTION_WORD || !IsAddrChar(gtk_text_iter_get_char(at), NULL)) return FALSE;
     *start = *end = *at;
@@ -1743,7 +1743,7 @@ static gboolean HasFrame(void) {
     return w && !(gdk_window_get_state(w) & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN));
 }
 
-
+/* the visible part of the window, without the shadow */
 static GdkRectangle WindowRect(void) {
     GtkAllocation bar;
     int pad = gtk_style_context_has_class(gtk_widget_get_style_context(g_hWnd), "solid-csd") ? 3 : 0;
@@ -1933,5 +1933,5 @@ int main(int argc, char **argv) {
     g_timeout_add(GLOW_TICK_MS, GlowTick, NULL);
     gtk_main();
     SaveSettings();
-    _exit(0);
+    _exit(0);                           /* tools may still be running */
 }

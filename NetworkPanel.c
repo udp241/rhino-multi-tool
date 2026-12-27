@@ -166,11 +166,12 @@ static void  GetHolderName(HINTERNET hNet, int asn, char* name, int nameSz);
 static void  JsonStr(const char* start, const char* end, const char* key, char* out, int sz);
 
 
+/* Dark scrollbar support - uses undocumented uxtheme ordinals for Win10 1809+ */
 typedef enum { Default, AllowDark, ForceDark, ForceLight, Max } PreferredAppMode;
 static void EnableDarkScrollbars(void) {
     HMODULE hUx = GetModuleHandle("uxtheme.dll");
     if (!hUx) return;
-
+    /* Ordinal 135 = SetPreferredAppMode (Win10 1903+) */
     typedef PreferredAppMode (WINAPI *fnSetPreferredAppMode)(PreferredAppMode);
     fnSetPreferredAppMode setMode = (fnSetPreferredAppMode)GetProcAddress(hUx, MAKEINTRESOURCEA(135));
     if (setMode) setMode(ForceDark);
@@ -194,7 +195,7 @@ static COLORREF g_glowCurrent = RGB(0, 0, 0);
 static BOOL g_bGlowWin11 = FALSE;
 
 static BOOL DetectWin11(void) {
-
+    /* RtlGetVersion takes RTL_OSVERSIONINFOW*, same layout as OSVERSIONINFOW, so void* avoids winternl.h */
     typedef LONG (WINAPI *fnRtlGetVersion)(void*);
     HMODULE h = GetModuleHandle("ntdll.dll");
     if (!h) return FALSE;
@@ -288,7 +289,7 @@ void SetDarkTitleBar(HWND hwnd) {
     DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &captionColor, sizeof(captionColor));
 }
 
-
+/* Word break proc: treat dots/colons as word chars so double-click selects full IPs */
 static int CALLBACK OutputWordBreak(wchar_t *lpch, int ichCurrent, int cch, int code) {
     #define IP_CH(c) (((c)>=L'0'&&(c)<=L'9')||((c)>=L'a'&&(c)<=L'z')||((c)>=L'A'&&(c)<=L'Z')||(c)==L'.'||(c)==L':'||(c)==L'-'||(c)==L'_')
     if (code == WB_ISDELIMITER) {
@@ -319,7 +320,7 @@ static int CALLBACK OutputWordBreak(wchar_t *lpch, int ichCurrent, int cch, int 
 #define TC_MAGENTA  RGB(200, 140, 255)
 #define TC_ORANGE   RGB(255, 175, 100)
 
-
+/* split "\x01" and the letter so \x01C isn't parsed as one hex char */
 #define CC "\x01" "C"
 #define CY "\x01" "Y"
 #define CG "\x01" "G"
@@ -510,7 +511,7 @@ static void Trace(const char* fmt, ...) {
     fclose(f);
 }
 
-
+// returns TRUE if the oldest lines had to go to make room
 static BOOL AddOutput(int t, const char* s) {
     ToolState* ts = &g_Tools[t];
     int n = strlen(s), cut = 0;
@@ -1176,7 +1177,7 @@ DWORD WINAPI TcpPingThread(LPVOID lp) {
             continue;
         }
 
-
+        /* SO_RCVTIMEO/SO_SNDTIMEO don't affect connect() on Windows */
         u_long nbMode = 1;
         ioctlsocket(s, FIONBIO, &nbMode);
 
@@ -1474,6 +1475,8 @@ DWORD WINAPI DnsThread(LPVOID lp) {
 }
 
 
+/* ip-api.com is often sinkholed in hosts, so resolve it over DoH to 1.1.1.1 */
+
 static int DohResolveA(const char* hostname, char* out, int outSize) {
     Trace("DoH: resolving %s via 1.1.1.1", hostname);
     char url[512];
@@ -1522,7 +1525,7 @@ static int DohResolveA(const char* hostname, char* out, int outSize) {
     return -1;
 }
 
-
+/* SO_RCVTIMEO/SO_SNDTIMEO don't cover connect() on Windows */
 static char* HttpGetViaIP(const char* ip, const char* host, const char* path, DWORD maxSize) {
     Trace("HTTP-IP: connect %s (host=%s) path=%.80s", ip, host, path);
     SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -1883,7 +1886,7 @@ static int PrefixSize24(const char* prefix) {
     return 1 << (24 - mask);
 }
 
-
+/* AS6939 (HE) is IPv6-only tier 1, excluded for IPv4 */
 static const int g_Tier1[] = {
     174,
     701,
@@ -2233,7 +2236,7 @@ LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     static HWND hThemeBtns[6], hPortSlider, hPingSlider, hThreadSlider;
     static HWND hChkGraph, hChkHist, hChkSound, hPortLabel, hPingLabel, hThreadLabel;
     static HWND hToolChks[NUM_TOOLS];
-
+    /* needs a real brush, NULL_BRUSH leaves trackbar smears */
     static HBRUSH s_brBg = NULL;
 
     switch (m) {
@@ -2386,7 +2389,7 @@ LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     case WM_CTLCOLORSTATIC:
     case WM_CTLCOLORBTN: {
-
+        /* needs a real brush, NULL_BRUSH leaves trackbar smears */
         HDC hdc = (HDC)w;
         SetTextColor(hdc, C_TEXT);
         SetBkMode(hdc, TRANSPARENT);
@@ -3032,7 +3035,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         RECT rp = {10, 4, rc.right - 10, rc.bottom - 10};
         FillRect(hdc, &rp, g_brPanel);
 
-
+        /* 2px clearance, at 1px the edit's own paint wiped the ring edges */
         HWND edits[3] = { g_hInputHost, g_hInputPort, g_hInputPort2 };
         COLORREF subtleFrame = RGB(38, 28, 48);
         for (int k = 0; k < 3; k++) {
@@ -3243,7 +3246,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
             if (f) fclose(f);
         }
     }
-    Trace("=== Rhino Multi Tool v12.1 startup ===");
+    Trace("=== Rhino Multi Tool v12.2 startup ===");
     INITCOMMONCONTROLSEX ic = {sizeof(ic), ICC_STANDARD_CLASSES | ICC_BAR_CLASSES};
     InitCommonControlsEx(&ic);
     HMODULE hRich = LoadLibrary("Msftedit.dll");
@@ -3259,7 +3262,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     RegisterClassEx(&wc);
     int x = (GetSystemMetrics(SM_CXSCREEN) - APP_WIDTH) / 2;
     int y = (GetSystemMetrics(SM_CYSCREEN) - APP_HEIGHT) / 2;
-    HWND h = CreateWindowEx(0, "RhinoMT", "Rhino's Multi Tool v12.1",
+    HWND h = CreateWindowEx(0, "RhinoMT", "Rhino's Multi Tool v12.2",
         WS_OVERLAPPEDWINDOW, x, y, APP_WIDTH, APP_HEIGHT, NULL, NULL, hi, NULL);
     HICON hIconBig = LoadIcon(hi, MAKEINTRESOURCE(101));
     HICON hIconSmall = (HICON)LoadImage(hi, MAKEINTRESOURCE(101), IMAGE_ICON, 16, 16, 0);
