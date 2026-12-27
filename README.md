@@ -3,7 +3,7 @@
 ```
 *****************************************************
 *  rhino-multi-tool                                  *
-*  Windows GUI network multi-tool                    *
+*  GUI network multi-tool for Windows and Linux      *
 *****************************************************
 ```
 
@@ -65,3 +65,19 @@ The prebuilt `.exe` is on the [Releases](https://github.com/udp241/rhino-multi-t
 The `-mwindows` flag suppresses the console window so the GUI runs
 clean.  `-static` produces a self-contained binary - no `libgcc_s_seh-1.dll`
 or other MinGW runtime dependencies on the target machine.
+
+### Linux
+
+`NetworkPanelGtk.c` is the same program for Linux, made with GTK 3.
+
+```
+sudo apt install build-essential pkg-config libgtk-3-dev
+make
+./rhino-multi-tool
+```
+
+`sudo make install` adds it to the applications menu. Settings are saved in `~/.config/RhinoMultiTool`.
+
+If ICMP PING says it can't start, your distro doesn't let normal users ping. You can allow it with
+`sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"`. ISP/GEO and UPSTREAM need the
+`glib-networking` package, which most desktops already have.

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Rhino's Multi Tool
+Comment=Port scan, ping, DNS, ISP and BGP lookups
+Exec=rhino-multi-tool
+Icon=rhino-multi-tool
+Terminal=false
+Categories=Network;
+StartupWMClass=rhino-multi-tool
