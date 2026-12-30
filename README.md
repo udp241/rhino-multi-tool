@@ -17,7 +17,9 @@ On Windows it uses native Win32 with a dark title bar (Win10+), a pulsing accent
 
 ## Download
 
-Grab `RhinoMultiTool.exe` from the [Releases](https://github.com/udp241/rhino-multi-tool/releases) page and run it. No installer or extra DLLs needed.
+Windows: grab `RhinoMultiTool.exe` from the [Releases](https://github.com/udp241/rhino-multi-tool/releases) page and run it. No installer or extra DLLs needed.
+
+Linux: grab `rhino-multi-tool-linux-amd64` from the same page, run `chmod +x rhino-multi-tool-linux-amd64` and start it. It needs GTK 3 and glibc 2.34 or newer (Ubuntu 22.04, Debian 12 and up).
 
 ## Build from source
 
