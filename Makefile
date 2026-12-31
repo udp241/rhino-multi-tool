@@ -1,6 +1,6 @@
 ifeq ($(OS),Windows_NT)
 
-RhinoMultiTool.exe: NetworkPanel.c rhino.rc rhino.ico
+RhinoMultiTool.exe: NetworkPanel.c rhino.rc rhino.ico rhino.manifest
 	windres rhino.rc -o rhino.o
 	gcc NetworkPanel.c rhino.o -o $@ -static -lws2_32 -liphlpapi -lcomctl32 -lgdi32 -lwininet -ldwmapi -luxtheme -mwindows -O2
 

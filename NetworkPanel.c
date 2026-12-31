@@ -37,17 +37,22 @@
 #define DWMWA_BORDER_COLOR 34
 #endif
 
-#define APP_WIDTH       1520
-#define APP_HEIGHT      980
-#define MIN_WIDTH       900
-#define MIN_HEIGHT      650
-#define SIDEBAR_WIDTH   195
-#define SIDEBAR_THRESHOLD 1150
+#ifndef WM_DPICHANGED
+#define WM_DPICHANGED 0x02E0
+#endif
+
+#define APP_WIDTH       1160
+#define APP_HEIGHT      740
+#define MIN_WIDTH       760
+#define MIN_HEIGHT      520
+#define SIDEBAR_WIDTH   216
+#define SIDEBAR_THRESHOLD 960
 #define NUM_TOOLS       6
 #define MAX_OUTPUT      65000
 #define MAX_PROBES      500
 #define PING_HISTORY    100
 #define SETTINGS_MAGIC  0x52484E4F
+#define WINSTATE_MAGIC  0x5248574E
 
 typedef struct {
     int nTheme, nPortTimeout, nPingTimeout, nScanDelay;
@@ -58,8 +63,44 @@ typedef struct {
 Settings g_Settings = {0, 500, 1000, 15, TRUE, TRUE, FALSE, {TRUE,TRUE,TRUE,TRUE,TRUE,TRUE}};
 BOOL g_bSettingsOpen = FALSE;
 HWND g_hSettingsWnd = NULL;
+typedef struct {
+    int x, y, w, h;
+    BOOL maximized;
+    BOOL valid;
+} WinState;
+
+WinState g_WinState = {0};
+int g_nDpi = 96;
 BOOL g_bSidebarVisible = TRUE;
 int g_nWinWidth = APP_WIDTH, g_nWinHeight = APP_HEIGHT;
+
+static int S(int px) {
+    return MulDiv(px, g_nDpi, 96);
+}
+
+static int QueryDpi(HWND h) {
+    HMODULE u32 = GetModuleHandleA("user32.dll");
+    if (u32) {
+        if (h) {
+            typedef UINT (WINAPI *fnGetDpiForWindow)(HWND);
+            fnGetDpiForWindow p = (fnGetDpiForWindow)GetProcAddress(u32, "GetDpiForWindow");
+            if (p) {
+                UINT d = p(h);
+                if (d >= 72) return (int)d;
+            }
+        }
+        typedef UINT (WINAPI *fnGetDpiForSystem)(void);
+        fnGetDpiForSystem ps = (fnGetDpiForSystem)GetProcAddress(u32, "GetDpiForSystem");
+        if (ps) {
+            UINT d = ps();
+            if (d >= 72) return (int)d;
+        }
+    }
+    HDC dc = GetDC(h);
+    int dpi = dc ? GetDeviceCaps(dc, LOGPIXELSX) : 96;
+    if (dc) ReleaseDC(h, dc);
+    return dpi >= 72 ? dpi : 96;
+}
 
 typedef struct { COLORREF accent, accentLt, accentGlow, header, header2, btnSel, btnAct, progFg, progGlow, graphLine, liveBg, titleBar; } Theme;
 Theme g_Themes[] = {
@@ -860,6 +901,11 @@ void SaveSettings(void) {
         DWORD magic = SETTINGS_MAGIC;
         fwrite(&magic, sizeof(DWORD), 1, f);
         fwrite(&g_Settings, sizeof(Settings), 1, f);
+        if (g_WinState.valid) {
+            DWORD wmagic = WINSTATE_MAGIC;
+            fwrite(&wmagic, sizeof(DWORD), 1, f);
+            fwrite(&g_WinState, sizeof(WinState), 1, f);
+        }
         fclose(f);
     }
 }
@@ -880,9 +926,73 @@ void LoadSettings(void) {
                     g_Settings = tmp;
                 }
             }
+            DWORD wmagic = 0;
+            WinState ws;
+            if (fread(&wmagic, sizeof(DWORD), 1, f) == 1 && wmagic == WINSTATE_MAGIC &&
+                fread(&ws, sizeof(WinState), 1, f) == 1 && ws.valid &&
+                ws.w >= 400 && ws.h >= 300 && ws.w <= 8192 && ws.h <= 8192) {
+                g_WinState = ws;
+            }
         }
         fclose(f);
     }
+}
+
+static void SaveWinState(HWND h) {
+    WINDOWPLACEMENT wp = {sizeof(wp)};
+    if (!GetWindowPlacement(h, &wp)) return;
+    RECT r = wp.rcNormalPosition;
+    if (r.right - r.left >= 400 && r.bottom - r.top >= 300) {
+        g_WinState.x = r.left;
+        g_WinState.y = r.top;
+        g_WinState.w = r.right - r.left;
+        g_WinState.h = r.bottom - r.top;
+        g_WinState.maximized = (wp.showCmd == SW_SHOWMAXIMIZED);
+        g_WinState.valid = TRUE;
+    }
+}
+
+static void CalcInitialWindowRect(RECT* out, BOOL* outMax) {
+    POINT pt = {0, 0};
+    GetCursorPos(&pt);
+    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi = {sizeof(mi)};
+    RECT work = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (mon && GetMonitorInfo(mon, &mi)) work = mi.rcWork;
+
+    *outMax = FALSE;
+    if (g_WinState.valid) {
+        RECT saved = {g_WinState.x, g_WinState.y, g_WinState.x + g_WinState.w, g_WinState.y + g_WinState.h};
+        HMONITOR sm = MonitorFromRect(&saved, MONITOR_DEFAULTTONULL);
+        if (sm && GetMonitorInfo(sm, &mi)) {
+            RECT sw = mi.rcWork;
+            int maxW = sw.right - sw.left;
+            int maxH = sw.bottom - sw.top;
+            int w = min(max(g_WinState.w, S(MIN_WIDTH)), maxW);
+            int h = min(max(g_WinState.h, S(MIN_HEIGHT)), maxH);
+            int x = max(sw.left, min(g_WinState.x, sw.right - w));
+            int y = max(sw.top, min(g_WinState.y, sw.bottom - h));
+            out->left = x; out->top = y; out->right = x + w; out->bottom = y + h;
+            *outMax = g_WinState.maximized;
+            return;
+        }
+    }
+
+    int workW = work.right - work.left;
+    int workH = work.bottom - work.top;
+    int w = workW * 70 / 100;
+    int h = workH * 70 / 100;
+    if (w < S(1000)) w = S(1000);
+    if (w > S(1240)) w = S(1240);
+    if (h < S(640)) h = S(640);
+    if (h > S(800)) h = S(800);
+    if (w > workW - S(32)) w = max(workW - S(32), min(workW, S(MIN_WIDTH)));
+    if (h > workH - S(32)) h = max(workH - S(32), min(workH, S(MIN_HEIGHT)));
+    if (w > workW) w = workW;
+    if (h > workH) h = workH;
+    int x = work.left + (workW - w) / 2;
+    int y = work.top + (workH - h) / 2;
+    out->left = x; out->top = y; out->right = x + w; out->bottom = y + h;
 }
 
 
@@ -2952,8 +3062,20 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     case WM_GETMINMAXINFO: {
         MINMAXINFO* mmi = (MINMAXINFO*)l;
-        mmi->ptMinTrackSize.x = MIN_WIDTH;
-        mmi->ptMinTrackSize.y = MIN_HEIGHT;
+        mmi->ptMinTrackSize.x = S(MIN_WIDTH);
+        mmi->ptMinTrackSize.y = S(MIN_HEIGHT);
+        return 0;
+    }
+    case WM_DPICHANGED: {
+        g_nDpi = HIWORD(w);
+        if (g_nDpi < 72) g_nDpi = 96;
+        RECT* nr = (RECT*)l;
+        SetWindowPos(h, NULL, nr->left, nr->top, nr->right - nr->left, nr->bottom - nr->top,
+            SWP_NOZORDER | SWP_NOACTIVATE);
+        RECT rc;
+        GetClientRect(h, &rc);
+        LayoutControls(rc.right, rc.bottom);
+        InvalidateRect(h, NULL, TRUE);
         return 0;
     }
     case WM_TIMER:
@@ -3198,6 +3320,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_DESTROY: {
+        SaveWinState(h);
         SaveSettings();
         KillTimer(h, ID_TIMER);
         KillTimer(h, ID_TIMER_GLOW);
@@ -3247,15 +3370,19 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
     WNDCLASSEX wc = {sizeof(wc), CS_HREDRAW | CS_VREDRAW, WndProc, 0, 0, hi,
         LoadIcon(hi, MAKEINTRESOURCE(101)), LoadCursor(NULL, IDC_ARROW), NULL, NULL, "RhinoMT", NULL};
     RegisterClassEx(&wc);
-    int x = (GetSystemMetrics(SM_CXSCREEN) - APP_WIDTH) / 2;
-    int y = (GetSystemMetrics(SM_CYSCREEN) - APP_HEIGHT) / 2;
+    LoadSettings();
+    g_nDpi = QueryDpi(NULL);
+    RECT wr;
+    BOOL startMax = FALSE;
+    CalcInitialWindowRect(&wr, &startMax);
     HWND h = CreateWindowEx(0, "RhinoMT", "Rhino's Multi Tool v12.2",
-        WS_OVERLAPPEDWINDOW, x, y, APP_WIDTH, APP_HEIGHT, NULL, NULL, hi, NULL);
+        WS_OVERLAPPEDWINDOW, wr.left, wr.top, wr.right - wr.left, wr.bottom - wr.top, NULL, NULL, hi, NULL);
+    g_nDpi = QueryDpi(h);
     HICON hIconBig = LoadIcon(hi, MAKEINTRESOURCE(101));
     HICON hIconSmall = (HICON)LoadImage(hi, MAKEINTRESOURCE(101), IMAGE_ICON, 16, 16, 0);
     if (hIconBig) SendMessage(h, WM_SETICON, ICON_BIG, (LPARAM)hIconBig);
     if (hIconSmall) SendMessage(h, WM_SETICON, ICON_SMALL, (LPARAM)hIconSmall);
-    ShowWindow(h, show);
+    ShowWindow(h, startMax ? SW_SHOWMAXIMIZED : show);
     UpdateWindow(h);
     MSG m;
     while (GetMessage(&m, NULL, 0, 0)) {

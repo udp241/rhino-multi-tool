@@ -14,12 +14,12 @@
 #include <gtk/gtk.h>
 
 #define APP_TITLE       "Rhino's Multi Tool v12.2"
-#define APP_WIDTH       1504
-#define APP_HEIGHT      940
-#define MIN_WIDTH       884
-#define MIN_HEIGHT      611
-#define SIDEBAR_WIDTH   195
-#define SIDEBAR_THRESHOLD 1150
+#define APP_WIDTH       1160
+#define APP_HEIGHT      740
+#define MIN_WIDTH       760
+#define MIN_HEIGHT      480
+#define SIDEBAR_WIDTH   216
+#define SIDEBAR_THRESHOLD 960
 #define NUM_TOOLS       6
 #define NUM_THEMES      6
 #define MAX_OUTPUT      65000
@@ -41,6 +41,13 @@ typedef struct {
 
 static const Settings g_Defaults = {0, 500, 1000, 15, TRUE, TRUE, FALSE, {TRUE, TRUE, TRUE, TRUE, TRUE, TRUE}};
 static Settings g_Settings;
+
+typedef struct {
+    int x, y, w, h;
+    gboolean maximized, hasPos, valid;
+} WinState;
+
+static WinState g_WinState;
 
 typedef struct { int accent, accentLt, btnSel, progFg, progGlow, graphLine, liveBg, titleBar; } Theme;
 static const Theme g_Themes[NUM_THEMES] = {
@@ -908,6 +915,15 @@ static void SaveSettings(void) {
     g_key_file_set_boolean(k, "settings", "history", g_Settings.bShowHistory);
     g_key_file_set_boolean(k, "settings", "sound", g_Settings.bSoundOnComplete);
     g_key_file_set_boolean_list(k, "settings", "tools", g_Settings.bToolVisible, NUM_TOOLS);
+    if (g_WinState.valid) {
+        g_key_file_set_integer(k, "window", "w", g_WinState.w);
+        g_key_file_set_integer(k, "window", "h", g_WinState.h);
+        g_key_file_set_boolean(k, "window", "maximized", g_WinState.maximized);
+        if (g_WinState.hasPos) {
+            g_key_file_set_integer(k, "window", "x", g_WinState.x);
+            g_key_file_set_integer(k, "window", "y", g_WinState.y);
+        }
+    }
     g_key_file_save_to_file(k, path, NULL);
     g_key_file_free(k);
     g_free(path);
@@ -935,6 +951,26 @@ static void LoadSettings(void) {
             g_Settings = s;
         }
         g_free(tools);
+        if (g_key_file_has_group(k, "window")) {
+            GError *ew = NULL, *eh = NULL;
+            int ww = g_key_file_get_integer(k, "window", "w", &ew);
+            int wh = g_key_file_get_integer(k, "window", "h", &eh);
+            if (!ew && !eh && ww >= 400 && wh >= 300 && ww <= 8192 && wh <= 8192) {
+                g_WinState.w = ww;
+                g_WinState.h = wh;
+                g_WinState.maximized = g_key_file_get_boolean(k, "window", "maximized", NULL);
+                GError *ex = NULL, *ey = NULL;
+                int wx = g_key_file_get_integer(k, "window", "x", &ex);
+                int wy = g_key_file_get_integer(k, "window", "y", &ey);
+                if (!ex && !ey) {
+                    g_WinState.x = wx;
+                    g_WinState.y = wy;
+                    g_WinState.hasPos = TRUE;
+                }
+                g_WinState.valid = TRUE;
+            }
+            g_clear_error(&ew); g_clear_error(&eh);
+        }
     }
     g_key_file_free(k);
     g_free(path);
@@ -1895,6 +1931,27 @@ static void CreateControls(GtkWidget *panel) {
     gtk_container_add(GTK_CONTAINER(panel), g_hScroll);
 }
 
+static gboolean OnConfigure(GtkWidget *w, GdkEventConfigure *e, gpointer data) {
+    if (!gtk_window_is_maximized(GTK_WINDOW(w))) {
+        int wx = 0, wy = 0, ww = 0, wh = 0;
+        gtk_window_get_position(GTK_WINDOW(w), &wx, &wy);
+        gtk_window_get_size(GTK_WINDOW(w), &ww, &wh);
+        if (ww >= MIN_WIDTH && wh >= MIN_HEIGHT) {
+            g_WinState.x = wx; g_WinState.y = wy;
+            g_WinState.w = ww; g_WinState.h = wh;
+            g_WinState.hasPos = TRUE;
+            g_WinState.valid = TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static gboolean OnWinState(GtkWidget *w, GdkEventWindowState *e, gpointer data) {
+    g_WinState.maximized = (e->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+    g_WinState.valid = TRUE;
+    return FALSE;
+}
+
 int main(int argc, char **argv) {
     GtkWidget *panel;
     GdkRectangle work;
@@ -1912,9 +1969,58 @@ int main(int argc, char **argv) {
     g_hWnd = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(g_hWnd), APP_TITLE);
     MakeTitleBar();
-    gdk_monitor_get_workarea(gdk_display_get_monitor(gdk_display_get_default(), 0), &work);
-    gtk_window_set_default_size(GTK_WINDOW(g_hWnd), MIN(APP_WIDTH, work.width - 40), MIN(APP_HEIGHT + 31, work.height - 40));
-    gtk_window_set_position(GTK_WINDOW(g_hWnd), GTK_WIN_POS_CENTER);
+    GdkDisplay *disp = gdk_display_get_default();
+    GdkMonitor *mon = NULL;
+    GdkSeat *seat = disp ? gdk_display_get_default_seat(disp) : NULL;
+    GdkDevice *ptr = seat ? gdk_seat_get_pointer(seat) : NULL;
+    if (ptr) {
+        int px = 0, py = 0;
+        gdk_device_get_position(ptr, NULL, &px, &py);
+        mon = gdk_display_get_monitor_at_point(disp, px, py);
+    }
+    if (!mon && disp) mon = gdk_display_get_primary_monitor(disp);
+    if (!mon && disp) mon = gdk_display_get_monitor(disp, 0);
+    if (mon) gdk_monitor_get_workarea(mon, &work);
+    else { work.x = 0; work.y = 0; work.width = 1280; work.height = 720; }
+
+    gboolean restored = FALSE;
+    int defW = CLAMP(work.width * 70 / 100, 1000, 1240);
+    int defH = CLAMP(work.height * 70 / 100, 640, 800);
+    defW = MIN(defW, MAX(work.width - 24, MIN_WIDTH));
+    defH = MIN(defH, MAX(work.height - 24, MIN_HEIGHT + 31));
+    if (defW > work.width) defW = work.width;
+    if (defH > work.height) defH = work.height;
+
+    if (g_WinState.valid && disp) {
+        int nMon = gdk_display_get_n_monitors(disp);
+        GdkRectangle best = work;
+        gboolean onScreen = !g_WinState.hasPos;
+        for (int i = 0; i < nMon && g_WinState.hasPos; i++) {
+            GdkRectangle mw;
+            gdk_monitor_get_workarea(gdk_display_get_monitor(disp, i), &mw);
+            if (g_WinState.x + g_WinState.w > mw.x + 40 && g_WinState.x < mw.x + mw.width - 40 &&
+                g_WinState.y + g_WinState.h > mw.y + 40 && g_WinState.y < mw.y + mw.height - 40) {
+                best = mw;
+                onScreen = TRUE;
+                break;
+            }
+        }
+        if (onScreen) {
+            defW = CLAMP(g_WinState.w, MIN_WIDTH, best.width);
+            defH = CLAMP(g_WinState.h, MIN_HEIGHT + 31, best.height);
+            if (g_WinState.hasPos) {
+                int rx = CLAMP(g_WinState.x, best.x, best.x + best.width - defW);
+                int ry = CLAMP(g_WinState.y, best.y, best.y + best.height - defH);
+                gtk_window_move(GTK_WINDOW(g_hWnd), rx, ry);
+                restored = TRUE;
+            }
+        }
+    }
+    gtk_window_set_default_size(GTK_WINDOW(g_hWnd), defW, defH);
+    if (!restored) gtk_window_set_position(GTK_WINDOW(g_hWnd), GTK_WIN_POS_CENTER);
+    if (g_WinState.valid && g_WinState.maximized) gtk_window_maximize(GTK_WINDOW(g_hWnd));
+    g_signal_connect(g_hWnd, "configure-event", G_CALLBACK(OnConfigure), NULL);
+    g_signal_connect(g_hWnd, "window-state-event", G_CALLBACK(OnWinState), NULL);
     g_signal_connect(g_hWnd, "destroy", G_CALLBACK(gtk_main_quit), NULL);
     g_signal_connect(g_hWnd, "notify::is-active", G_CALLBACK(gtk_widget_queue_draw), NULL);
     g_signal_connect_after(g_hWnd, "draw", G_CALLBACK(DrawGlow), NULL);
