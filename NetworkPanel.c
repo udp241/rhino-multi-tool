@@ -169,11 +169,11 @@ typedef struct {
     CRITICAL_SECTION cs;
     char szOutput[MAX_OUTPUT];
     int nOutLen;
-    char szLive[256], szTarget[128];
-    int nProgress, nCurPort, nOpenPorts, nScanned, nTotal, nPingSeq, nPingOK;
+    char szLive[256], szTarget[128], szResolvedIP[64];
+    int nProgress, nCurPort, nOpenPorts, nScanned, nTotal, nPingSeq, nPingOK, nRunState;
     double dProgress;
     double dLastPing, dMinPing, dMaxPing, dAvgPing, dJitter, dSpeed, dUpstreamAvg;
-    DWORD dwStart;
+    DWORD dwStart, dwElapsed;
     int nUpstreamOK, nUpstreamTotal;
 } ToolState;
 
@@ -181,7 +181,7 @@ HWND g_hWnd, g_hToolBtns[NUM_TOOLS], g_hInputHost, g_hInputPort, g_hInputPort2;
 HWND g_hFocusedEdit = NULL;
 HWND g_hLblHost, g_hLblPort, g_hLblPort2;
 HWND g_hBtnRun, g_hBtnStop, g_hBtnClear, g_hBtnExport, g_hBtnPreset, g_hBtnSettings;
-HWND g_hOutput, g_hProgress, g_hLive, g_hStats, g_hActivity, g_hGraph, g_hSysInfo, g_hQuality, g_hJitter, g_hHistory;
+HWND g_hOutput, g_hProgress, g_hLive, g_hStats, g_hActivity, g_hGraph, g_hSysInfo, g_hQuality, g_hJitter, g_hHistory, g_hStatusBar;
 HFONT g_fUI, g_fMono, g_fTitle, g_fTool, g_fSmall, g_fBig, g_fStats, g_fLarge, g_fTiny;
 HBRUSH g_brBg, g_brPanel, g_brInput, g_brOutput, g_brStat, g_brScroll;
 
@@ -630,6 +630,12 @@ void AddHistory(const char* target, const char* tool, const char* result) {
 }
 
 void UpdateAll(void) {
+    for (int i = 0; i < NUM_TOOLS; i++) {
+        if (!g_Tools[i].bRunning && g_Tools[i].nRunState == 1) {
+            g_Tools[i].nRunState = g_Tools[i].bStop ? 3 : 2;
+            if (g_Tools[i].dwStart) g_Tools[i].dwElapsed = GetTickCount() - g_Tools[i].dwStart;
+        }
+    }
     EnableWindow(g_hBtnRun, !g_Tools[g_nTool].bRunning);
     EnableWindow(g_hBtnStop, g_Tools[g_nTool].bRunning);
     InvalidateRect(g_hLive, NULL, FALSE);
@@ -643,6 +649,7 @@ void UpdateAll(void) {
         if (g_Settings.bShowHistory) InvalidateRect(g_hHistory, NULL, FALSE);
     }
     for (int i = 0; i < NUM_TOOLS; i++) InvalidateRect(g_hToolBtns[i], NULL, FALSE);
+    if (g_hStatusBar) InvalidateRect(g_hStatusBar, NULL, FALSE);
 }
 
 static void ShowWatermarkIfEmpty(int t) {
@@ -1102,7 +1109,9 @@ void LayoutControls(int w, int h) {
     MoveWindow(g_hProgress, ix + liveW + gap, row3Y, progW, liveH, TRUE);
 
     int outY = ctrlY + ctrlH + gap;
-    int bottomY = h - pad;
+    int statusH = S(28);
+    int bottomY = h - pad - statusH - gap;
+    if (g_hStatusBar) MoveWindow(g_hStatusBar, pad, h - pad - statusH, w - pad * 2, statusH, TRUE);
     int outH = bottomY - outY;
     if (outH < S(100)) outH = S(100);
     g_rcOutCard.left = pad; g_rcOutCard.top = outY;
@@ -1217,6 +1226,7 @@ DWORD WINAPI PortScanThread(LPVOID lp) {
         Tool_Append(t, CR "  [!] DNS resolution failed" CW "\r\n");
         ts->bRunning = FALSE; UpdateAll(); return 0;
     }
+    strncpy(ts->szResolvedIP, ip, sizeof(ts->szResolvedIP) - 1);
 
     Tool_Append(t,
         "\r\n"
@@ -1332,6 +1342,7 @@ DWORD WINAPI TcpPingThread(LPVOID lp) {
         Tool_Append(t, CR "  [!] DNS resolution failed" CW "\r\n");
         ts->bRunning = FALSE; UpdateAll(); return 0;
     }
+    strncpy(ts->szResolvedIP, ip, sizeof(ts->szResolvedIP) - 1);
 
     Tool_Append(t,
         "\r\n"
@@ -1460,6 +1471,7 @@ DWORD WINAPI IcmpPingThread(LPVOID lp) {
         Tool_Append(t, CR "  [!] DNS resolution failed" CW "\r\n");
         ts->bRunning = FALSE; UpdateAll(); return 0;
     }
+    strncpy(ts->szResolvedIP, ip, sizeof(ts->szResolvedIP) - 1);
 
     HANDLE hIcmp = IcmpCreateFile();
     if (hIcmp == INVALID_HANDLE_VALUE) {
@@ -1814,6 +1826,7 @@ DWORD WINAPI IspThread(LPVOID lp) {
         if (t == g_nTool) UpdateUI(t);
         return 0;
     }
+    strncpy(ts->szResolvedIP, ip, sizeof(ts->szResolvedIP) - 1);
 
     if (strcmp(h, ip) != 0) {
         sprintf(buf, "  Resolved: " CY "%s" CW " -> " CY "%s" CW "\r\n\r\n", h, ip);
@@ -2188,6 +2201,7 @@ DWORD WINAPI UpstreamThread(LPVOID lp) {
         Tool_Append(t, CR "  [!] DNS resolution failed" CW "\r\n");
         ts->bRunning = FALSE; UpdateAll(); return 0;
     }
+    strncpy(ts->szResolvedIP, ip, sizeof(ts->szResolvedIP) - 1);
 
     sprintf(buf, "  Target:    " CY "%s" CW "\r\n", h); Tool_Append(t, buf);
     if (strcmp(h, ip) != 0) { sprintf(buf, "  Address:   " CY "%s" CW "\r\n", ip); Tool_Append(t, buf); }
@@ -2387,6 +2401,10 @@ void StartTool(void) {
     ts->nProgress = 0;
     ts->dProgress = -1.0;
     ts->szLive[0] = 0;
+    ts->szResolvedIP[0] = 0;
+    ts->nRunState = 1;
+    ts->dwStart = GetTickCount();
+    ts->dwElapsed = 0;
     ts->dSpeed = 0;
     ts->dJitter = 0;
     ts->dMinPing = 999999;
@@ -3037,6 +3055,60 @@ LRESULT CALLBACK JitterProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProc(h, m, w, l);
 }
 
+LRESULT CALLBACK StatusProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_PAINT) {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(h, &ps);
+        RECT rc;
+        GetClientRect(h, &rc);
+        FillRect(hdc, &rc, g_brBg);
+        FillRoundRect(hdc, &rc, S(6), C_STAT_BG, C_STAT_BD);
+
+        ToolState* ts = &g_Tools[g_nTool];
+        const char* st = ts->bRunning ? "Running" : (ts->nRunState == 2 ? "Done" : (ts->nRunState == 3 ? "Stopped" : "Ready"));
+        COLORREF dotC = ts->bRunning ? C_TEXT_RUN : (ts->nRunState == 2 ? T.accentLt : (ts->nRunState == 3 ? C_TEXT_LIVE : C_TEXT_DIM));
+
+        int cy = (rc.top + rc.bottom) / 2;
+        HBRUSH db = CreateSolidBrush(dotC);
+        SelectObject(hdc, GetStockObject(NULL_PEN));
+        SelectObject(hdc, db);
+        Ellipse(hdc, S(12), cy - S(4), S(20), cy + S(4));
+        DeleteObject(db);
+
+        SetBkMode(hdc, TRANSPARENT);
+        SelectObject(hdc, g_fSmall);
+        SetTextColor(hdc, dotC);
+        RECT r1 = {S(26), rc.top, S(100), rc.bottom};
+        DrawText(hdc, st, -1, &r1, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+        char ipBuf[96];
+        snprintf(ipBuf, sizeof(ipBuf), "IP: %s", *ts->szResolvedIP ? ts->szResolvedIP : "-");
+        SetTextColor(hdc, *ts->szResolvedIP ? C_TEXT_CYAN : C_TEXT_DIM);
+        RECT r2 = {S(106), rc.top, S(286), rc.bottom};
+        DrawText(hdc, ipBuf, -1, &r2, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+        DWORD el = (ts->bRunning && ts->dwStart) ? (GetTickCount() - ts->dwStart) : ts->dwElapsed;
+        char elBuf[48];
+        snprintf(elBuf, sizeof(elBuf), "Elapsed: %.1fs", el / 1000.0);
+        SetTextColor(hdc, C_TEXT_DIM);
+        RECT r3 = {S(294), rc.top, S(430), rc.bottom};
+        DrawText(hdc, elBuf, -1, &r3, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+        char cntBuf[128];
+        if (g_nTool == 0) snprintf(cntBuf, sizeof(cntBuf), "Scanned: %d/%d  Open: %d", ts->nScanned, ts->nTotal, ts->nOpenPorts);
+        else if (g_nTool == 1 || g_nTool == 2) snprintf(cntBuf, sizeof(cntBuf), "Sent: %d  OK: %d  Avg: %.0fms", ts->nPingSeq, ts->nPingOK, ts->dAvgPing);
+        else if (g_nTool == 5) snprintf(cntBuf, sizeof(cntBuf), "Upstreams: %d  /24s: %d", ts->nUpstreamOK, ts->nUpstreamTotal);
+        else snprintf(cntBuf, sizeof(cntBuf), "Tool: %s", g_szTools[g_nTool]);
+        SetTextColor(hdc, C_TEXT);
+        RECT r4 = {S(436), rc.top, rc.right - S(12), rc.bottom};
+        DrawText(hdc, cntBuf, -1, &r4, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+
+        EndPaint(h, &ps);
+        return 0;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+
 LRESULT CALLBACK HistProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_PAINT) {
         PAINTSTRUCT ps;
@@ -3090,6 +3162,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         wc.lpfnWndProc = QualProc;  wc.lpszClassName = "Qual";  RegisterClass(&wc);
         wc.lpfnWndProc = JitterProc; wc.lpszClassName = "Jit";  RegisterClass(&wc);
         wc.lpfnWndProc = HistProc;  wc.lpszClassName = "Hist";  RegisterClass(&wc);
+        wc.lpfnWndProc = StatusProc; wc.lpszClassName = "StatusBar"; RegisterClass(&wc);
 
         g_hLogoIcon = (HICON)LoadImage(hi, MAKEINTRESOURCE(101), IMAGE_ICON, S(28), S(28), 0);
         g_fUI    = CreateFont(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
@@ -3121,6 +3194,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         g_hJitter   = CreateWindow("Jit",   "", WS_CHILD | WS_VISIBLE, 0, 0, 85, 70, h, NULL, hi, NULL);
         g_hSysInfo  = CreateWindow("Sys",   "", WS_CHILD | WS_VISIBLE, 0, 0, 175, 75, h, NULL, hi, NULL);
         g_hHistory  = CreateWindow("Hist",  "", WS_CHILD | WS_VISIBLE, 0, 0, 175, 90, h, NULL, hi, NULL);
+        g_hStatusBar = CreateWindow("StatusBar", "", WS_CHILD | WS_VISIBLE, 0, 0, 800, 28, h, NULL, hi, NULL);
 
         g_hLblHost   = CreateWindow("STATIC", "Target:", WS_CHILD | WS_VISIBLE, 0, 0, 80, 16, h, NULL, hi, NULL);
         g_hInputHost = CreateWindowEx(0, "EDIT", "", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 400, 32, h, (HMENU)ID_INPUT_HOST, hi, NULL);

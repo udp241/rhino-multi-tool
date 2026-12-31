@@ -104,10 +104,11 @@ typedef struct {
     GCancellable *stop;
     GString *output;
     gsize nShown;                       /* how much of it is on screen */
-    char szLive[256], szTarget[256];
-    int nPort1, nPort2;
+    char szLive[256], szTarget[256], szResolvedIP[64];
+    int nPort1, nPort2, nRunState;
     int nProgress, nOpenPorts, nScanned, nTotal, nPingSeq, nPingOK, nUpstreamOK, nUpstreamTotal;
     double dLastPing, dMinPing, dMaxPing, dAvgPing, dJitter, dSpeed, dProgress;
+    double dStartMs, dElapsedMs;
 } ToolState;
 
 static GtkWidget *g_hWnd, *g_hSettings, *g_hBtns[NUM_BTNS], *g_hHost, *g_hPort, *g_hPort2;
@@ -129,7 +130,7 @@ static gboolean g_bSysInfoRevealed;
 
 static const char *g_szTools[] = {"Port Scan", "TCP Ping", "ICMP Ping", "DNS", "ISP / Geo", "Upstream"};
 static GdkPixbuf *g_Logo;
-static GdkRectangle g_CtrlCard, g_OutCard;
+static GdkRectangle g_CtrlCard, g_OutCard, g_StatusCard;
 static const char *g_szThemes[] = {"Red", "Blue", "Green", "Purple", "Orange", "Cyan"};
 static const struct { const char *name; int start, end; } g_Presets[] = {
     {"Common", 1, 1024}, {"Web", 80, 8443}, {"DB", 3306, 5432}, {"Full", 1, 65535}, {"Top100", 1, 100}, {"SSH", 20, 22}
@@ -226,6 +227,8 @@ static gpointer Finish(ToolState *ts, gboolean ok) {
     g_mutex_lock(&g_cs);
     if (!ok && *ts->szLive) strcpy(ts->szLive, stopped ? "Stopped" : "Failed");
     ts->bRunning = FALSE;
+    ts->nRunState = stopped ? 3 : 2;
+    if (ts->dStartMs > 0) ts->dElapsedMs = (g_get_monotonic_time() / 1000.0) - ts->dStartMs;
     ts->bRedraw = TRUE;
     if (ok && g_Settings.bSoundOnComplete) g_idle_add(Beep, NULL);
     Refresh();
@@ -273,6 +276,9 @@ static gboolean Resolve(ToolState *ts, char *ip, int sz) {
     if (!list) return FALSE;
     char *s = g_inet_address_to_string(list->data);
     g_strlcpy(ip, s, sz);
+    g_mutex_lock(&g_cs);
+    g_strlcpy(ts->szResolvedIP, s, sizeof(ts->szResolvedIP));
+    g_mutex_unlock(&g_cs);
     g_free(s);
     g_resolver_free_addresses(list);
     return TRUE;
@@ -1435,6 +1441,30 @@ static gboolean DrawBackground(GtkWidget *w, cairo_t *cr, gpointer data) {
         FillRound(cr, g_OutCard.x, g_OutCard.y, g_OutCard.width, g_OutCard.height, 6, C_PANEL);
         FrameRound(cr, g_OutCard.x, g_OutCard.y, g_OutCard.width, g_OutCard.height, 6, C_STAT_BD);
     }
+    if (g_StatusCard.width > 0) {
+        ToolState ts = GetTool(g_nTool);
+        FillRound(cr, g_StatusCard.x, g_StatusCard.y, g_StatusCard.width, g_StatusCard.height, 6, C_STAT_BG);
+        FrameRound(cr, g_StatusCard.x, g_StatusCard.y, g_StatusCard.width, g_StatusCard.height, 6, C_STAT_BD);
+
+        int sy = g_StatusCard.y, sh = g_StatusCard.height, sx = g_StatusCard.x + 12;
+        const char *st = ts.bRunning ? "Running" : (ts.nRunState == 2 ? "Done" : (ts.nRunState == 3 ? "Stopped" : "Ready"));
+        int dotC = ts.bRunning ? C_TEXT_RUN : (ts.nRunState == 2 ? T.accentLt : (ts.nRunState == 3 ? C_TEXT_LIVE : C_TEXT_DIM));
+        SetColor(cr, dotC);
+        cairo_arc(cr, sx + 4, sy + sh / 2.0, 4.0, 0, G_PI * 2);
+        cairo_fill(cr);
+        DrawStr(cr, F_SMALL, dotC, sx + 14, sy, 0, sh, "%s", st);
+        DrawStr(cr, F_SMALL, *ts.szResolvedIP ? C_TEXT_CYAN : C_TEXT_DIM, sx + 96, sy, 0, sh, "IP: %s", *ts.szResolvedIP ? ts.szResolvedIP : "-");
+
+        double elMs = ts.bRunning && ts.dStartMs > 0 ? (Now() - ts.dStartMs) : ts.dElapsedMs;
+        DrawStr(cr, F_SMALL, C_TEXT_DIM, sx + 284, sy, 0, sh, "Elapsed: %.1fs", elMs > 0 ? elMs / 1000.0 : 0.0);
+
+        char cntBuf[128] = "";
+        if (g_nTool == 0) snprintf(cntBuf, sizeof(cntBuf), "Scanned: %d/%d  Open: %d", ts.nScanned, ts.nTotal, ts.nOpenPorts);
+        else if (g_nTool == TCP || g_nTool == ICMP) snprintf(cntBuf, sizeof(cntBuf), "Sent: %d  OK: %d  Avg: %.0fms", ts.nPingSeq, ts.nPingOK, ts.dAvgPing);
+        else if (g_nTool == UPSTREAM) snprintf(cntBuf, sizeof(cntBuf), "Upstreams: %d  /24s: %d", ts.nUpstreamOK, ts.nUpstreamTotal);
+        else snprintf(cntBuf, sizeof(cntBuf), "Tool: %s", g_szTools[g_nTool]);
+        DrawStr(cr, F_SMALL, C_TEXT, g_StatusCard.x + g_StatusCard.width - 240, sy, 0, sh, "%s", cntBuf);
+    }
     return FALSE;
 }
 
@@ -1547,6 +1577,10 @@ static void StartTool(void) {
     ts->nPort1 = atoi(gtk_entry_get_text(GTK_ENTRY(g_hPort)));
     ts->nPort2 = atoi(gtk_entry_get_text(GTK_ENTRY(g_hPort2)));
     ts->szLive[0] = 0;
+    ts->szResolvedIP[0] = 0;
+    ts->nRunState = 1;
+    ts->dStartMs = Now();
+    ts->dElapsedMs = 0;
     ts->dSpeed = ts->dJitter = ts->dLastPing = ts->dMaxPing = ts->dAvgPing = 0;
     ts->dMinPing = 999999;
     ts->nPingSeq = ts->nPingOK = ts->nScanned = ts->nTotal = ts->nOpenPorts = ts->nUpstreamOK = ts->nUpstreamTotal = 0;
@@ -1787,7 +1821,10 @@ static void LayoutControls(int w, int h) {
     Place(g_hProgress, progW >= 64, bx, by + 4, MAX(progW, 64), 28);
 
     int outY = topY + ctrlH + gap;
-    int bottomY = h - pad;
+    int statusH = 28;
+    int bottomY = h - pad - statusH - gap;
+    g_StatusCard.x = pad; g_StatusCard.y = h - pad - statusH;
+    g_StatusCard.width = w - pad * 2; g_StatusCard.height = statusH;
     int outH = MAX(bottomY - outY, 120);
     g_OutCard.x = pad; g_OutCard.y = outY; g_OutCard.width = contentW; g_OutCard.height = outH;
 
