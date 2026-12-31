@@ -4,6 +4,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <mmsystem.h>
 #include <commctrl.h>
 #include <iphlpapi.h>
 #include <icmpapi.h>
@@ -26,6 +27,7 @@
 #pragma comment(lib, "wininet.lib")
 #pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "uxtheme.lib")
+#pragma comment(lib, "winmm.lib")
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -851,12 +853,12 @@ double TcpConnectTest(const char* host, int port, int timeout) {
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&t1);
     connect(s, (struct sockaddr*)&sa, sizeof(sa));
-    fd_set ws;
-    FD_ZERO(&ws);
-    FD_SET(s, &ws);
+    fd_set ws, es;
+    FD_ZERO(&ws); FD_ZERO(&es);
+    FD_SET(s, &ws); FD_SET(s, &es);
     struct timeval tv = {timeout / 1000, (timeout % 1000) * 1000};
     double result = -1;
-    if (select(0, NULL, &ws, NULL, &tv) > 0) {
+    if (select(0, NULL, &ws, &es, &tv) > 0 && FD_ISSET(s, &ws) && !FD_ISSET(s, &es)) {
         int err = 0, len = sizeof(err);
         getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&err, &len);
         if (err == 0) {
@@ -1171,13 +1173,81 @@ static BOOL Connected(SOCKET s) {
     return getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&err, &len) == 0 && err == 0;
 }
 
+typedef struct {
+    int tool;
+    ToolState* ts;
+    const char* ip;
+    int p2, timeout;
+    volatile LONG nextPort;
+    volatile LONG scanned;
+    volatile LONG openCount;
+    volatile LONG curPort;
+    CRITICAL_SECTION cs;
+} ScanPoolCtx;
+
+static DWORD WINAPI PortScanWorker(LPVOID lp) {
+    ScanPoolCtx* ctx = (ScanPoolCtx*)lp;
+    struct { SOCKET s; int port; double deadline; } probes[32];
+    char buf[512];
+    int n = 0;
+
+    while (n || (!ctx->ts->bStop && ctx->nextPort <= ctx->p2)) {
+        if (ctx->ts->bStop && !IsWindowVisible(g_hWnd)) break;
+        int launched = 0;
+        while (!ctx->ts->bStop && n < 32 && launched < 8) {
+            LONG p = InterlockedIncrement(&ctx->nextPort);
+            if (p > ctx->p2) break;
+            InterlockedExchange(&ctx->curPort, p);
+            SOCKET s = StartConnect(ctx->ip, (int)p);
+            if (s != INVALID_SOCKET) {
+                probes[n].s = s;
+                probes[n].port = (int)p;
+                probes[n++].deadline = Now() + ctx->timeout;
+            } else {
+                InterlockedIncrement(&ctx->scanned);
+            }
+            launched++;
+        }
+        if (n == 0) break;
+
+        fd_set ws, es;
+        FD_ZERO(&ws); FD_ZERO(&es);
+        for (int i = 0; i < n; i++) {
+            FD_SET(probes[i].s, &ws);
+            FD_SET(probes[i].s, &es);
+        }
+        struct timeval tv = {0, (n < 32 && !ctx->ts->bStop && ctx->nextPort < ctx->p2) ? 0 : 10000};
+        int r = select(0, NULL, &ws, &es, &tv);
+        double now = Now();
+        for (int i = n - 1; i >= 0; i--) {
+            int isW = (r > 0) && FD_ISSET(probes[i].s, &ws);
+            int isE = (r > 0) && FD_ISSET(probes[i].s, &es);
+            if (!isW && !isE && now < probes[i].deadline && !ctx->ts->bStop) continue;
+            if (!ctx->ts->bStop && isW && !isE && Connected(probes[i].s)) {
+                const char* svc = SvcName(probes[i].port);
+                InterlockedIncrement(&ctx->openCount);
+                if (svc[0])
+                    snprintf(buf, sizeof(buf), "  " CG "[+] Port open" CW " -> " CY "%s" CW " | " CG "%d" CW " (" CM "%s" CW ")\r\n", ctx->ip, probes[i].port, svc);
+                else
+                    snprintf(buf, sizeof(buf), "  " CG "[+] Port open" CW " -> " CY "%s" CW " | " CG "%d" CW "\r\n", ctx->ip, probes[i].port);
+                EnterCriticalSection(&ctx->cs);
+                Tool_Append(ctx->tool, buf);
+                LeaveCriticalSection(&ctx->cs);
+            }
+            closesocket(probes[i].s);
+            InterlockedIncrement(&ctx->scanned);
+            probes[i] = probes[--n];
+        }
+    }
+    for (int i = 0; i < n; i++) closesocket(probes[i].s);
+    return 0;
+}
+
 DWORD WINAPI PortScanThread(LPVOID lp) {
     int t = (int)(INT_PTR)lp;
     ToolState* ts = &g_Tools[t];
     char hbuf[256], ip[64], buf[512];
-    WSAPOLLFD fds[MAX_PROBES];
-    struct { int port; double deadline; } probes[MAX_PROBES];
-    int p1, p2, n = 0, scanned = 0, open = 0;
+    int p1, p2, scanned = 0, open = 0;
 
     GetWindowText(g_hInputHost, hbuf, 256);
     char* h = CleanHost(hbuf);
@@ -1214,71 +1284,145 @@ DWORD WINAPI PortScanThread(LPVOID lp) {
     ts->nScanned = 0; ts->nOpenPorts = 0;
     ts->dwStart = GetTickCount();
 
-    int port = p1, delay = g_Settings.nScanDelay;
-    double now = Now(), next = now;
+    int delay = g_Settings.nScanDelay;
+    BOOL closing = FALSE;
+    timeBeginPeriod(1);
 
-    while (n || (port <= p2 && !ts->bStop)) {
-        /* the window is closing and waits for this thread */
-        if (ts->bStop && !IsWindowVisible(g_hWnd)) return 0;
+    if (delay == 0) {
+        int nWorkers = (ts->nTotal + 31) / 32;
+        if (nWorkers < 1) nWorkers = 1;
+        if (nWorkers > 16) nWorkers = 16;
 
-        int wait = 10;
-        while (port <= p2 && !ts->bStop && n < MAX_PROBES && (delay == 0 || now >= next)) {
-            SOCKET s = StartConnect(ip, port);
-            if (s != INVALID_SOCKET) {
-                fds[n].fd = s;
-                fds[n].events = POLLOUT;
-                fds[n].revents = 0;
-                probes[n].port = port;
-                probes[n++].deadline = Now() + g_Settings.nPortTimeout;
-            } else scanned++;
-            ts->nCurPort = port++;
-            if (delay > 0) {
+        ScanPoolCtx ctx = {0};
+        ctx.tool = t;
+        ctx.ts = ts;
+        ctx.ip = ip;
+        ctx.p2 = p2;
+        ctx.timeout = g_Settings.nPortTimeout;
+        ctx.nextPort = p1 - 1;
+        ctx.curPort = p1;
+        InitializeCriticalSection(&ctx.cs);
+
+        HANDLE workers[16];
+        int started = 0;
+        for (int i = 0; i < nWorkers; i++) {
+            HANDLE w = CreateThread(NULL, 0, PortScanWorker, &ctx, 0, NULL);
+            if (w) workers[started++] = w;
+        }
+        if (started == 0) PortScanWorker(&ctx);
+
+        while (started > 0) {
+            DWORD wr = WaitForMultipleObjects(started, workers, TRUE, 50);
+            scanned = (int)ctx.scanned;
+            open = (int)ctx.openCount;
+            ts->nScanned = scanned;
+            ts->nOpenPorts = open;
+            ts->nCurPort = (int)ctx.curPort;
+            DWORD el = GetTickCount() - ts->dwStart;
+            ts->dSpeed = el > 0 ? (double)scanned * 1000.0 / el : 0;
+            ts->nProgress = (scanned * 100) / ts->nTotal;
+            ts->dProgress = (double)scanned / (double)ts->nTotal;
+            if (!ts->bStop) {
+                sprintf(buf, "[Scan] -> Trying %s | %d  (%d/%d, %d open)", ip, ts->nCurPort, scanned, ts->nTotal, open);
+                Tool_Live(t, buf);
+            }
+            if (wr == WAIT_OBJECT_0 || wr == WAIT_FAILED) break;
+        }
+        for (int i = 0; i < started; i++) CloseHandle(workers[i]);
+        scanned = (int)ctx.scanned;
+        open = (int)ctx.openCount;
+        ts->nScanned = scanned;
+        ts->nOpenPorts = open;
+        DeleteCriticalSection(&ctx.cs);
+        if (ts->bStop && !IsWindowVisible(g_hWnd)) closing = TRUE;
+    } else {
+        struct { SOCKET s; int port; double deadline; } probes[MAX_PROBES];
+        int n = 0, port = p1;
+        double now = Now(), next = now;
+
+        while (n || (port <= p2 && !ts->bStop)) {
+            if (ts->bStop && !IsWindowVisible(g_hWnd)) { closing = TRUE; break; }
+
+            int wait = 10;
+            while (port <= p2 && !ts->bStop && n < MAX_PROBES && now >= next) {
+                SOCKET s = StartConnect(ip, port);
+                if (s != INVALID_SOCKET) {
+                    probes[n].s = s;
+                    probes[n].port = port;
+                    probes[n++].deadline = Now() + g_Settings.nPortTimeout;
+                } else scanned++;
+                ts->nCurPort = port++;
                 next += delay;
                 if (next < now - delay) next = now + delay;
             }
-        }
-        if (port <= p2 && !ts->bStop && delay > 0 && n < MAX_PROBES) {
-            int left = (int)ceil(next - Now());
-            wait = min(wait, max(left, 0));
-        }
-        if (!n || WSAPoll(fds, n, wait) == SOCKET_ERROR) {
-            if (wait > 0) Sleep(wait);
-        }
-
-        now = Now();
-        for (int i = 0; i < n; i++) {
-            if (!fds[i].revents && now < probes[i].deadline) continue;
-            if (fds[i].revents && Connected(fds[i].fd)) {
-                const char* svc = SvcName(probes[i].port);
-                open++;
-                if (svc[0])
-                    snprintf(buf, sizeof(buf), "  " CG "[+] Port open" CW " -> " CY "%s" CW " | " CG "%d" CW " (" CM "%s" CW ")\r\n", ip, probes[i].port, svc);
-                else
-                    snprintf(buf, sizeof(buf), "  " CG "[+] Port open" CW " -> " CY "%s" CW " | " CG "%d" CW "\r\n", ip, probes[i].port);
-                Tool_Append(t, buf);
+            if (port <= p2 && !ts->bStop && n < MAX_PROBES) {
+                int left = (int)ceil(next - Now());
+                wait = min(wait, max(left, 0));
             }
-            closesocket(fds[i].fd);
-            scanned++;
-            n--;
-            fds[i] = fds[n];
-            probes[i--] = probes[n];
-        }
+            if (n > 0) {
+                int chunks = (n + 63) / 64;
+                int perWait = wait / chunks;
+                if (perWait < 1 && wait > 0) perWait = 1;
+                int anyReady = 0, i = 0;
+                while (i < n) {
+                    int end = i + 64;
+                    if (end > n) end = n;
+                    fd_set ws, es;
+                    FD_ZERO(&ws); FD_ZERO(&es);
+                    for (int j = i; j < end; j++) {
+                        FD_SET(probes[j].s, &ws);
+                        FD_SET(probes[j].s, &es);
+                    }
+                    struct timeval tv = {0, anyReady ? 0 : perWait * 1000};
+                    int r = select(0, NULL, &ws, &es, &tv);
+                    now = Now();
+                    for (int j = end - 1; j >= i; j--) {
+                        int isW = (r > 0) && FD_ISSET(probes[j].s, &ws);
+                        int isE = (r > 0) && FD_ISSET(probes[j].s, &es);
+                        if (!isW && !isE && now < probes[j].deadline) continue;
+                        anyReady = 1;
+                        if (isW && !isE && Connected(probes[j].s)) {
+                            const char* svc = SvcName(probes[j].port);
+                            open++;
+                            if (svc[0])
+                                snprintf(buf, sizeof(buf), "  " CG "[+] Port open" CW " -> " CY "%s" CW " | " CG "%d" CW " (" CM "%s" CW ")\r\n", ip, probes[j].port, svc);
+                            else
+                                snprintf(buf, sizeof(buf), "  " CG "[+] Port open" CW " -> " CY "%s" CW " | " CG "%d" CW "\r\n", ip, probes[j].port);
+                            Tool_Append(t, buf);
+                        }
+                        closesocket(probes[j].s);
+                        scanned++;
+                        n--;
+                        probes[j] = probes[n];
+                        if (end > n) end = n;
+                    }
+                    i = end;
+                }
+            } else if (wait > 0) {
+                Sleep(wait);
+            }
+            now = Now();
 
-        ts->nScanned = scanned;
-        ts->nOpenPorts = open;
-        if (port <= p2 && !ts->bStop) {
-            DWORD el = GetTickCount() - ts->dwStart;
-            ts->dSpeed = el > 0 ? (double)scanned * 1000.0 / el : 0;
-            ts->nProgress = ((port - p1) * 100) / ts->nTotal;
-            ts->dProgress = (double)(port - p1) / (double)ts->nTotal;
-            sprintf(buf, "[Scan] -> Trying %s | %d  (%d/%d, %d open)", ip, ts->nCurPort, scanned, ts->nTotal, open);
-        } else {
-            ts->nProgress = (scanned * 100) / ts->nTotal;
-            ts->dProgress = (double)scanned / (double)ts->nTotal;
-            sprintf(buf, "Waiting... %d/%d scanned", scanned, ts->nTotal);
+            ts->nScanned = scanned;
+            ts->nOpenPorts = open;
+            if (port <= p2 && !ts->bStop) {
+                DWORD el = GetTickCount() - ts->dwStart;
+                ts->dSpeed = el > 0 ? (double)scanned * 1000.0 / el : 0;
+                ts->nProgress = ((port - p1) * 100) / ts->nTotal;
+                ts->dProgress = (double)(port - p1) / (double)ts->nTotal;
+                sprintf(buf, "[Scan] -> Trying %s | %d  (%d/%d, %d open)", ip, ts->nCurPort, scanned, ts->nTotal, open);
+            } else {
+                ts->nProgress = (scanned * 100) / ts->nTotal;
+                ts->dProgress = (double)scanned / (double)ts->nTotal;
+                sprintf(buf, "Waiting... %d/%d scanned", scanned, ts->nTotal);
+            }
+            Tool_Live(t, buf);
         }
-        Tool_Live(t, buf);
+        for (int i = 0; i < n; i++) closesocket(probes[i].s);
     }
+
+    timeEndPeriod(1);
+    if (closing) return 0;
 
     DWORD tt = GetTickCount() - ts->dwStart;
 
@@ -1365,20 +1509,20 @@ DWORD WINAPI TcpPingThread(LPVOID lp) {
         QueryPerformanceCounter(&t1);
         connect(s, (struct sockaddr*)&sa, sizeof(sa));
 
-        fd_set writeSet;
-        FD_ZERO(&writeSet);
-        FD_SET(s, &writeSet);
+        fd_set writeSet, errSet;
+        FD_ZERO(&writeSet); FD_ZERO(&errSet);
+        FD_SET(s, &writeSet); FD_SET(s, &errSet);
         struct timeval tv;
         tv.tv_sec = g_Settings.nPingTimeout / 1000;
         tv.tv_usec = (g_Settings.nPingTimeout % 1000) * 1000;
 
-        int selResult = select(0, NULL, &writeSet, NULL, &tv);
+        int selResult = select(0, NULL, &writeSet, &errSet, &tv);
         QueryPerformanceCounter(&t2);
         double ms = (double)(t2.QuadPart - t1.QuadPart) * 1000.0 / freq.QuadPart;
         ts->dLastPing = ms;
 
         int r = -1;
-        if (selResult > 0 && FD_ISSET(s, &writeSet)) {
+        if (selResult > 0 && FD_ISSET(s, &writeSet) && !FD_ISSET(s, &errSet)) {
             int optVal = 0, optLen = sizeof(optVal);
             getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&optVal, &optLen);
             if (optVal == 0) r = 0;
@@ -2142,6 +2286,28 @@ static int ParsePrefixUpstreams(const char* json, int originASN, int* out, int m
     return count;
 }
 
+typedef struct {
+    HINTERNET hNet;
+    ToolState* ts;
+    int* asns;
+    char (*names)[80];
+    int count;
+    volatile LONG nextIdx;
+    volatile LONG doneCount;
+} AsnResolveCtx;
+
+static DWORD WINAPI AsnResolveWorker(LPVOID lp) {
+    AsnResolveCtx* ctx = (AsnResolveCtx*)lp;
+    while (!ctx->ts->bStop) {
+        LONG i = InterlockedIncrement(&ctx->nextIdx) - 1;
+        if (i >= ctx->count) break;
+        GetHolderName(ctx->hNet, ctx->asns[i], ctx->names[i], 70);
+        if (!ctx->names[i][0]) strcpy(ctx->names[i], "---");
+        InterlockedIncrement(&ctx->doneCount);
+    }
+    return 0;
+}
+
 DWORD WINAPI UpstreamThread(LPVOID lp) {
     int t = (int)(INT_PTR)lp;
     ToolState* ts = &g_Tools[t];
@@ -2252,15 +2418,29 @@ DWORD WINAPI UpstreamThread(LPVOID lp) {
         Tool_Append(t, CD "  --------------------------------------------" CW "\r\n");
 
         int show = nUp < 25 ? nUp : 25;
-        for (int i = 0; i < show && !ts->bStop; i++) {
-            char name[80] = "";
-            GetHolderName(hNet, upstreams[i], name, 70);
-            if (!*name) strcpy(name, "---");
-            sprintf(buf, "    " CY "AS%-7d" CW "  " CM "%s" CW "\r\n", upstreams[i], name);
-            Tool_Append(t, buf);
-            ts->nProgress = 35 + (i * 60) / (show > 0 ? show : 1);
-            sprintf(buf, "Resolving... %d/%d", i + 1, show);
+        char names[25][80];
+        memset(names, 0, sizeof(names));
+        AsnResolveCtx actx = { hNet, ts, upstreams, names, show, 0, 0 };
+        int nW = show < 4 ? show : 4;
+        HANDLE aw[4];
+        int aStarted = 0;
+        for (int i = 0; i < nW; i++) {
+            HANDLE w = CreateThread(NULL, 0, AsnResolveWorker, &actx, 0, NULL);
+            if (w) aw[aStarted++] = w;
+        }
+        if (aStarted == 0) AsnResolveWorker(&actx);
+        while (aStarted > 0) {
+            DWORD wr = WaitForMultipleObjects(aStarted, aw, TRUE, 50);
+            int d = (int)actx.doneCount;
+            ts->nProgress = 35 + (d * 60) / (show > 0 ? show : 1);
+            sprintf(buf, "Resolving... %d/%d", d, show);
             Tool_Live(t, buf);
+            if (wr == WAIT_OBJECT_0 || wr == WAIT_FAILED) break;
+        }
+        for (int i = 0; i < aStarted; i++) CloseHandle(aw[i]);
+        for (int i = 0; i < show && !ts->bStop; i++) {
+            sprintf(buf, "    " CY "AS%-7d" CW "  " CM "%s" CW "\r\n", upstreams[i], names[i][0] ? names[i] : "---");
+            Tool_Append(t, buf);
         }
         if (nUp > 25) {
             sprintf(buf, "    ... +%d more\r\n", nUp - 25);
