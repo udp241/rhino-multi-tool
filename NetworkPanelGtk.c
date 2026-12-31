@@ -600,7 +600,7 @@ static char *HttpGet(ToolState *ts, const char *host, const char *ip, gboolean t
     conn = g_socket_client_connect_to_host(client, ip ? ip : host, tls ? 443 : 80, ts->stop, NULL);
     if (conn) {
         GInputStream *in = g_io_stream_get_input_stream(G_IO_STREAM(conn));
-        req = g_strdup_printf("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: RhinoMT/1.0\r\n"
+        req = g_strdup_printf("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Rhino/12.2\r\n"
                               "Accept: application/%sjson\r\nConnection: close\r\n\r\n", path, host, strstr(path, "dns-query") ? "dns-" : "");
         if (g_output_stream_write_all(g_io_stream_get_output_stream(G_IO_STREAM(conn)), req, strlen(req), NULL, ts->stop, NULL))
             while (buf->len < max && (n = g_input_stream_read(in, chunk, sizeof(chunk), ts->stop, NULL)) > 0)

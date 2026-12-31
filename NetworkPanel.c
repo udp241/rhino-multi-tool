@@ -182,7 +182,7 @@ HWND g_hFocusedEdit = NULL;
 HWND g_hLblHost, g_hLblPort, g_hLblPort2;
 HWND g_hBtnRun, g_hBtnStop, g_hBtnClear, g_hBtnExport, g_hBtnPreset, g_hBtnSettings;
 HWND g_hOutput, g_hProgress, g_hLive, g_hStats, g_hActivity, g_hGraph, g_hSysInfo, g_hQuality, g_hJitter, g_hHistory, g_hStatusBar;
-HFONT g_fUI, g_fMono, g_fTitle, g_fTool, g_fSmall, g_fBig, g_fStats, g_fLarge, g_fTiny;
+HFONT g_fUI, g_fMono, g_fTool, g_fSmall, g_fBig, g_fStats, g_fLarge, g_fTiny;
 HBRUSH g_brBg, g_brPanel, g_brInput, g_brOutput, g_brStat, g_brScroll;
 
 int g_nTool = 0;
@@ -534,25 +534,7 @@ static void RenderColored(const char* s) {
     free(rtf);
 }
 
-static void Trace(const char* fmt, ...) {
-    char path[MAX_PATH];
-    if (!GetTempPathA(MAX_PATH, path)) return;
-    strncat(path, "rhinomt.log", MAX_PATH - strlen(path) - 1);
-    FILE* f = fopen(path, "a");
-    if (!f) return;
-    SYSTEMTIME st;
-    GetLocalTime(&st);
-    fprintf(f, "%02d:%02d:%02d.%03d [tid %lu] ",
-        st.wHour, st.wMinute, st.wSecond, st.wMilliseconds,
-        GetCurrentThreadId());
-    va_list ap;
-    va_start(ap, fmt);
-    vfprintf(f, fmt, ap);
-    va_end(ap);
-    fputc('\n', f);
-    fflush(f);
-    fclose(f);
-}
+
 
 // returns TRUE if the oldest lines had to go to make room
 static BOOL AddOutput(int t, const char* s) {
@@ -1043,32 +1025,23 @@ void LayoutControls(int w, int h) {
     int ctrlY = tabY + tabH + gap;
     int ctrlPad = S(12);
     int row1Y = ctrlY + ctrlPad;
-    int row2Y = row1Y + S(20) + S(6);
-    int inH = S(32);
-    int row3Y = row2Y + inH + S(10);
+    int row2Y = row1Y + S(18) + S(4);
+    int inH = S(30);
+    int btnH = S(32);
+    int btnRowY = row2Y + inH + gap;
     int liveH = S(28);
-    int ctrlH = (row3Y + liveH + ctrlPad) - ctrlY;
+    int liveY = btnRowY + btnH + gap;
+    int ctrlH = (liveY + liveH + ctrlPad) - ctrlY;
     g_rcCtrlCard.left = pad; g_rcCtrlCard.top = ctrlY;
     g_rcCtrlCard.right = pad + lw; g_rcCtrlCard.bottom = ctrlY + ctrlH;
 
     int ix = pad + ctrlPad;
     int iw = lw - ctrlPad * 2;
-    int btnH = S(32);
-    int btnRunW = S(84);
-    int btnStopW = S(84);
-    int btnActW = S(88);
-    int btnSetW = S(96);
-
     int p1w = (g_nTool == 0 || g_nTool == 1) ? S(80) : 0;
     int p2w = (g_nTool == 0) ? S(80) : 0;
     int portBlock = (p1w ? p1w + gap : 0) + (p2w ? p2w + gap : 0);
-    int actionBlock = btnRunW + gap + btnStopW + gap + btnActW * 3 + btnSetW + gap * 4;
-    int hostW = iw - portBlock - actionBlock - gap;
-    BOOL compact = (hostW < S(160));
-    if (compact) {
-        hostW = iw - portBlock - (btnRunW + gap + btnStopW + gap);
-        if (hostW < S(120)) hostW = S(120);
-    }
+    int hostW = iw - portBlock;
+    if (hostW < S(140)) hostW = S(140);
 
     MoveWindow(g_hLblHost, ix, row1Y, hostW, S(18), TRUE);
     MoveWindow(g_hInputHost, ix, row2Y, hostW, inH, TRUE);
@@ -1081,32 +1054,31 @@ void LayoutControls(int w, int h) {
     if (p2w) {
         MoveWindow(g_hLblPort2, cx, row1Y, p2w, S(18), TRUE);
         MoveWindow(g_hInputPort2, cx, row2Y, p2w, inH, TRUE);
-        cx += p2w + gap;
     }
 
-    MoveWindow(g_hBtnRun, cx, row2Y, btnRunW, btnH, TRUE); cx += btnRunW + gap;
-    MoveWindow(g_hBtnStop, cx, row2Y, btnStopW, btnH, TRUE); cx += btnStopW + gap;
-    if (!compact) {
-        MoveWindow(g_hBtnClear, cx, row2Y, btnActW, btnH, TRUE); cx += btnActW + gap;
-        MoveWindow(g_hBtnExport, cx, row2Y, btnActW, btnH, TRUE); cx += btnActW + gap;
-        MoveWindow(g_hBtnPreset, cx, row2Y, btnActW, btnH, TRUE); cx += btnActW + gap;
-        MoveWindow(g_hBtnSettings, ix + iw - btnSetW, row2Y, btnSetW, btnH, TRUE);
-    } else {
-        int b2y = row3Y;
-        MoveWindow(g_hBtnClear, ix, b2y, btnActW, btnH, TRUE);
-        MoveWindow(g_hBtnExport, ix + btnActW + gap, b2y, btnActW, btnH, TRUE);
-        MoveWindow(g_hBtnPreset, ix + (btnActW + gap) * 2, b2y, btnActW, btnH, TRUE);
-        MoveWindow(g_hBtnSettings, ix + iw - btnSetW, b2y, btnSetW, btnH, TRUE);
-        row3Y = b2y + btnH + gap;
-        ctrlH = (row3Y + liveH + ctrlPad) - ctrlY;
-        g_rcCtrlCard.bottom = ctrlY + ctrlH;
+    int btnRunW = S(84), btnStopW = S(84), btnActW = S(86), btnSetW = S(92);
+    int totalBtnW = btnRunW + btnStopW + btnActW * 3 + btnSetW + gap * 5;
+    if (totalBtnW > iw) {
+        double sc = (double)(iw - gap * 5) / (double)(btnRunW + btnStopW + btnActW * 3 + btnSetW);
+        btnRunW = (int)(btnRunW * sc);
+        btnStopW = (int)(btnStopW * sc);
+        btnActW = (int)(btnActW * sc);
+        btnSetW = (int)(btnSetW * sc);
     }
+    int bx = ix;
+    MoveWindow(g_hBtnRun, bx, btnRowY, btnRunW, btnH, TRUE); bx += btnRunW + gap;
+    MoveWindow(g_hBtnStop, bx, btnRowY, btnStopW, btnH, TRUE); bx += btnStopW + gap;
+    MoveWindow(g_hBtnClear, bx, btnRowY, btnActW, btnH, TRUE); bx += btnActW + gap;
+    MoveWindow(g_hBtnExport, bx, btnRowY, btnActW, btnH, TRUE); bx += btnActW + gap;
+    MoveWindow(g_hBtnPreset, bx, btnRowY, btnActW, btnH, TRUE); bx += btnActW + gap;
+    MoveWindow(g_hBtnSettings, bx, btnRowY, btnSetW, btnH, TRUE);
 
     int progW = S(160);
+    if (progW > iw / 3) progW = iw / 3;
     int liveW = iw - progW - gap;
     if (liveW < S(120)) liveW = S(120);
-    MoveWindow(g_hLive, ix, row3Y, liveW, liveH, TRUE);
-    MoveWindow(g_hProgress, ix + liveW + gap, row3Y, progW, liveH, TRUE);
+    MoveWindow(g_hLive, ix, liveY, liveW, liveH, TRUE);
+    MoveWindow(g_hProgress, ix + liveW + gap, liveY, progW, liveH, TRUE);
 
     int outY = ctrlY + ctrlH + gap;
     int statusH = S(28);
@@ -1677,20 +1649,19 @@ DWORD WINAPI DnsThread(LPVOID lp) {
 /* ip-api.com is often sinkholed in hosts, so resolve it over DoH to 1.1.1.1 */
 
 static int DohResolveA(const char* hostname, char* out, int outSize) {
-    Trace("DoH: resolving %s via 1.1.1.1", hostname);
     char url[512];
     snprintf(url, sizeof(url),
         "https://1.1.1.1/dns-query?name=%s&type=A", hostname);
 
     HINTERNET hNet = InternetOpen("RhinoMT-DoH/1.0",
         INTERNET_OPEN_TYPE_DIRECT, NULL, NULL, 0);
-    if (!hNet) { Trace("DoH: InternetOpen failed"); return -1; }
+    if (!hNet) { return -1; }
 
     const char* hdrs = "Accept: application/dns-json\r\n";
     HINTERNET hUrl = InternetOpenUrl(hNet, url, hdrs, (DWORD)strlen(hdrs),
         INTERNET_FLAG_SECURE | INTERNET_FLAG_RELOAD |
         INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_PRAGMA_NOCACHE, 0);
-    if (!hUrl) { InternetCloseHandle(hNet); Trace("DoH: InternetOpenUrl failed"); return -1; }
+    if (!hUrl) { InternetCloseHandle(hNet); return -1; }
 
     char resp[4096] = {0};
     DWORD br = 0, tot = 0;
@@ -1698,11 +1669,10 @@ static int DohResolveA(const char* hostname, char* out, int outSize) {
         tot += br;
     InternetCloseHandle(hUrl);
     InternetCloseHandle(hNet);
-    Trace("DoH: received %lu bytes", tot);
     if (tot == 0) return -1;
 
     const char* p = strstr(resp, "\"Answer\"");
-    if (!p) { Trace("DoH: no Answer block in response"); return -1; }
+    if (!p) { return -1; }
     while ((p = strstr(p, "\"data\""))) {
         p += 6;
         while (*p && (*p == ':' || *p == ' ' || *p == '"')) p++;
@@ -1716,19 +1686,16 @@ static int DohResolveA(const char* hostname, char* out, int outSize) {
         tmp[i] = 0;
         if (ok && dots == 3 && i >= 7 && i < outSize) {
             strcpy(out, tmp);
-            Trace("DoH: %s -> %s", hostname, out);
             return 0;
         }
     }
-    Trace("DoH: no IPv4 A record found");
     return -1;
 }
 
 /* SO_RCVTIMEO/SO_SNDTIMEO don't cover connect() on Windows */
 static char* HttpGetViaIP(const char* ip, const char* host, const char* path, DWORD maxSize) {
-    Trace("HTTP-IP: connect %s (host=%s) path=%.80s", ip, host, path);
     SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (s == INVALID_SOCKET) { Trace("HTTP-IP: socket() fail"); return NULL; }
+    if (s == INVALID_SOCKET) { return NULL; }
 
     struct sockaddr_in sa;
     memset(&sa, 0, sizeof(sa));
@@ -1746,13 +1713,11 @@ static char* HttpGetViaIP(const char* ip, const char* host, const char* path, DW
     struct timeval tv = {5, 0};
     int sel = select(0, NULL, &wr, &ex, &tv);
     if (sel <= 0 || !FD_ISSET(s, &wr)) {
-        Trace("HTTP-IP: connect timeout/fail sel=%d", sel);
         closesocket(s); return NULL;
     }
 
     int optVal = 0; int optLen = sizeof(optVal);
     if (getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&optVal, &optLen) != 0 || optVal != 0) {
-        Trace("HTTP-IP: SO_ERROR=%d after connect", optVal);
         closesocket(s); return NULL;
     }
 
@@ -1770,7 +1735,6 @@ static char* HttpGetViaIP(const char* ip, const char* host, const char* path, DW
         "Connection: close\r\n\r\n",
         path, host);
     if (send(s, req, (int)strlen(req), 0) < 0) {
-        Trace("HTTP-IP: send() fail");
         closesocket(s); return NULL;
     }
 
@@ -1784,11 +1748,10 @@ static char* HttpGetViaIP(const char* ip, const char* host, const char* path, DW
     }
     closesocket(s);
     raw[tot] = 0;
-    Trace("HTTP-IP: recv %lu bytes", tot);
     if (tot == 0) { free(raw); return NULL; }
 
     char* body = strstr(raw, "\r\n\r\n");
-    if (!body) { Trace("HTTP-IP: no body separator"); free(raw); return NULL; }
+    if (!body) { free(raw); return NULL; }
     body += 4;
     size_t blen = strlen(body);
     char* out = (char*)malloc(blen + 1);
@@ -1802,11 +1765,8 @@ DWORD WINAPI IspThread(LPVOID lp) {
     int t = (int)(INT_PTR)lp;
     ToolState* ts = &g_Tools[t];
     char hbuf[256], ip[64], buf[1024];
-
-    Trace("ISP: start, t=%d", t);
     GetWindowText(g_hInputHost, hbuf, 256);
     char* h = CleanHost(hbuf);
-    Trace("ISP: input=\"%s\" cleaned=\"%s\"", hbuf, h);
 
     if (!*h) { Tool_Append(t, CR "  [!] Enter host or IP" CW "\r\n"); ts->bRunning = FALSE; UpdateAll(); return 0; }
     strncpy(ts->szTarget, h, 127); ts->szTarget[127] = 0;
@@ -1820,7 +1780,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
 
     if (IsIP(h)) strcpy(ip, h);
     else if (!Resolve(h, ip, 64)) {
-        Trace("ISP: DNS resolve failed");
         Tool_Append(t, CR "  [!] DNS resolution failed" CW "\r\n");
         ts->bRunning = FALSE; UpdateAll();
         if (t == g_nTool) UpdateUI(t);
@@ -1915,7 +1874,7 @@ DWORD WINAPI IspThread(LPVOID lp) {
 
     char v_prefix[64] = "";
     {
-        HINTERNET hNet = InternetOpen("Rhino/12.1", INTERNET_OPEN_TYPE_DIRECT, NULL, NULL, 0);
+        HINTERNET hNet = InternetOpen("Rhino/12.2", INTERNET_OPEN_TYPE_DIRECT, NULL, NULL, 0);
         if (hNet) {
             char url[256];
             snprintf(url, sizeof(url),
@@ -1979,7 +1938,6 @@ DWORD WINAPI IspThread(LPVOID lp) {
     ts->bRunning = FALSE;
     UpdateAll();
     if (t == g_nTool) UpdateUI(t);
-    Trace("ISP: complete");
     return 0;
 }
 
@@ -2206,7 +2164,7 @@ DWORD WINAPI UpstreamThread(LPVOID lp) {
     sprintf(buf, "  Target:    " CY "%s" CW "\r\n", h); Tool_Append(t, buf);
     if (strcmp(h, ip) != 0) { sprintf(buf, "  Address:   " CY "%s" CW "\r\n", ip); Tool_Append(t, buf); }
 
-    HINTERNET hNet = InternetOpen("Rhino/12.0", INTERNET_OPEN_TYPE_DIRECT, NULL, NULL, 0);
+    HINTERNET hNet = InternetOpen("Rhino/12.2", INTERNET_OPEN_TYPE_DIRECT, NULL, NULL, 0);
     if (!hNet) { Tool_Append(t, CR "  [!] Network init failed" CW "\r\n"); ts->bRunning = FALSE; UpdateAll(); return 0; }
 
     Tool_Live(t, "Looking up prefix...");
@@ -2852,7 +2810,7 @@ LRESULT CALLBACK StatsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         SelectObject(hdc, g_fStats);
         ToolState* ts = &g_Tools[g_nTool];
         char buf[64];
-        int step = S(18), vx = S(66);
+        int step = S(18), vx = S(78);
         if (g_nTool == 0) {
             SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Scan:", 5);
             SetTextColor(hdc, C_TEXT_CYAN); sprintf(buf, "%d/%d", ts->nScanned, ts->nTotal); TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
@@ -2861,7 +2819,7 @@ LRESULT CALLBACK StatsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Speed:", 6);
             SetTextColor(hdc, C_TEXT_LIVE); sprintf(buf, "%.0f/s", ts->dSpeed); TextOut(hdc, vx, y, buf, strlen(buf));
         } else if (g_nTool == 1 || g_nTool == 2) {
-            vx = S(58);
+            vx = S(68);
             SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Sent:", 5);
             SetTextColor(hdc, C_TEXT_CYAN); sprintf(buf, "%d", ts->nPingSeq); TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
             SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "OK:", 3);
@@ -3091,7 +3049,7 @@ LRESULT CALLBACK StatusProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         char elBuf[48];
         snprintf(elBuf, sizeof(elBuf), "Elapsed: %.1fs", el / 1000.0);
         SetTextColor(hdc, C_TEXT_DIM);
-        RECT r3 = {S(294), rc.top, S(430), rc.bottom};
+        RECT r3 = {S(294), rc.top, S(460), rc.bottom};
         DrawText(hdc, elBuf, -1, &r3, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
         char cntBuf[128];
@@ -3100,7 +3058,7 @@ LRESULT CALLBACK StatusProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         else if (g_nTool == 5) snprintf(cntBuf, sizeof(cntBuf), "Upstreams: %d  /24s: %d", ts->nUpstreamOK, ts->nUpstreamTotal);
         else snprintf(cntBuf, sizeof(cntBuf), "Tool: %s", g_szTools[g_nTool]);
         SetTextColor(hdc, C_TEXT);
-        RECT r4 = {S(436), rc.top, rc.right - S(12), rc.bottom};
+        RECT r4 = {S(466), rc.top, rc.right - S(12), rc.bottom};
         DrawText(hdc, cntBuf, -1, &r4, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 
         EndPaint(h, &ps);
@@ -3167,7 +3125,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         g_hLogoIcon = (HICON)LoadImage(hi, MAKEINTRESOURCE(101), IMAGE_ICON, S(28), S(28), 0);
         g_fUI    = CreateFont(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
         g_fMono  = CreateFont(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, "Consolas");
-        g_fTitle = CreateFont(-S(15), 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
         g_fTool  = CreateFont(-S(12), 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
         g_fSmall = CreateFont(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
         g_fTiny  = CreateFont(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
@@ -3302,11 +3259,95 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             }
         }
 
-                DRAWITEMSTRUCT* _dis = (DRAWITEMSTRUCT*)l;
-        HDC hdc = _dis->hDC;
-        RECT rc = _dis->rcItem;
-        BOOL dis = (_dis->itemState & ODS_DISABLED) != 0;
-if (id >= ID_TOOL_BASE && id < ID_TOOL_BASE + NUM_TOOLS) {
+                if (id >= ID_TOOL_BASE && id < ID_TOOL_BASE + NUM_TOOLS) {
+            g_nTool = id - ID_TOOL_BASE;
+            UpdateLabels();
+            RECT r; GetClientRect(h, &r); LayoutControls(r.right, r.bottom);
+            UpdateAll();
+            UpdateUI(g_nTool);
+            InvalidateRect(h, NULL, TRUE);
+        }
+        else if (id == ID_BTN_RUN)      StartTool();
+        else if (id == ID_BTN_STOP)     g_Tools[g_nTool].bStop = TRUE;
+        else if (id == ID_BTN_CLEAR)    Tool_Clear(g_nTool);
+        else if (id == ID_BTN_EXPORT)   ExportResults();
+        else if (id == ID_BTN_PRESET)   ShowPresetMenu();
+        else if (id == ID_BTN_SETTINGS) ShowSettingsDialog();
+        return 0;
+    }
+    case WM_CTLCOLOREDIT: {
+        HDC hdc = (HDC)w;
+        SetTextColor(hdc, C_TEXT);
+        SetBkColor(hdc, C_INPUT);
+        return (LRESULT)g_brInput;
+    }
+    case WM_CTLCOLORSTATIC: {
+        HDC hdc = (HDC)w;
+        HWND hc = (HWND)l;
+        SetBkMode(hdc, TRANSPARENT);
+        if (hc == g_hLblHost || hc == g_hLblPort || hc == g_hLblPort2) {
+            SetTextColor(hdc, T.accentLt);
+        } else {
+            SetTextColor(hdc, C_TEXT);
+        }
+        return (LRESULT)g_brPanel;
+    }
+    case WM_CTLCOLORSCROLLBAR:
+        return (LRESULT)g_brScroll;
+    case WM_ERASEBKGND: {
+        HDC hdc = (HDC)w;
+        RECT rc;
+        GetClientRect(h, &rc);
+        FillRect(hdc, &rc, g_brBg);
+
+        RECT rh = {S(16), S(12), rc.right - S(16), S(52)};
+        FillRoundRect(hdc, &rh, S(6), C_PANEL, C_STAT_BD);
+        if (g_hLogoIcon) DrawIconEx(hdc, rh.left + S(10), rh.top + S(6), g_hLogoIcon, S(28), S(28), 0, NULL, DI_NORMAL);
+        SetBkMode(hdc, TRANSPARENT);
+        SelectObject(hdc, g_fBig);
+        SetTextColor(hdc, C_TEXT);
+        RECT rt = {rh.left + S(46), rh.top, rh.left + S(204), rh.bottom};
+        DrawText(hdc, "Rhino's Multi Tool", -1, &rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+        RECT rb = {rh.left + S(206), rh.top + S(10), rh.left + S(254), rh.top + S(30)};
+        FillRoundRect(hdc, &rb, S(10), T.btnSel, (COLORREF)-1);
+        SelectObject(hdc, g_fSmall);
+        DrawText(hdc, "v12.2", -1, &rb, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+        SetTextColor(hdc, C_TEXT_DIM);
+        RECT rs = {rh.right - S(180), rh.top, rh.right - S(12), rh.bottom};
+        DrawText(hdc, "Network Utility Panel", -1, &rs, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+
+        if (g_rcCtrlCard.right > g_rcCtrlCard.left)
+            FillRoundRect(hdc, &g_rcCtrlCard, S(6), C_PANEL, C_STAT_BD);
+        if (g_rcOutCard.right > g_rcOutCard.left)
+            FillRoundRect(hdc, &g_rcOutCard, S(6), C_PANEL, C_STAT_BD);
+
+        HWND edits[3] = { g_hInputHost, g_hInputPort, g_hInputPort2 };
+        for (int k = 0; k < 3; k++) {
+            if (!edits[k] || !IsWindowVisible(edits[k])) continue;
+            RECT er; GetWindowRect(edits[k], &er);
+            MapWindowPoints(NULL, h, (POINT*)&er, 2);
+            InflateRect(&er, 2, 2);
+            COLORREF frameC = (edits[k] == g_hFocusedEdit) ? T.accentLt : C_STAT_BD;
+            HPEN fp = CreatePen(PS_SOLID, 1, frameC);
+            HGDIOBJ op = SelectObject(hdc, fp);
+            HGDIOBJ ob = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+            RoundRect(hdc, er.left, er.top, er.right, er.bottom, S(8), S(8));
+            SelectObject(hdc, op);
+            SelectObject(hdc, ob);
+            DeleteObject(fp);
+        }
+        return 1;
+    }
+    case WM_DRAWITEM: {
+        DRAWITEMSTRUCT* ds = (DRAWITEMSTRUCT*)l;
+        int id = ds->CtlID;
+        HDC hdc = ds->hDC;
+        RECT rc = ds->rcItem;
+        BOOL dis = (ds->itemState & ODS_DISABLED) != 0;
+
+        if (id >= ID_TOOL_BASE && id < ID_TOOL_BASE + NUM_TOOLS) {
             int idx = id - ID_TOOL_BASE;
             BOOL sel = (idx == g_nTool), run = g_Tools[idx].bRunning;
 
@@ -3418,7 +3459,7 @@ if (id >= ID_TOOL_BASE && id < ID_TOOL_BASE + NUM_TOOLS) {
             }
             DeleteCriticalSection(&g_Tools[i].cs);
         }
-        DeleteObject(g_fUI); DeleteObject(g_fMono); DeleteObject(g_fTitle);
+        DeleteObject(g_fUI); DeleteObject(g_fMono);
         DeleteObject(g_fTool); DeleteObject(g_fSmall); DeleteObject(g_fTiny);
         DeleteObject(g_fBig); DeleteObject(g_fStats); DeleteObject(g_fLarge);
         DeleteObject(g_brBg); DeleteObject(g_brPanel); DeleteObject(g_brInput);
@@ -3433,15 +3474,6 @@ if (id >= ID_TOOL_BASE && id < ID_TOOL_BASE + NUM_TOOLS) {
 
 
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show) {
-    {
-        char path[MAX_PATH];
-        if (GetTempPathA(MAX_PATH, path)) {
-            strncat(path, "rhinomt.log", MAX_PATH - strlen(path) - 1);
-            FILE* f = fopen(path, "w");
-            if (f) fclose(f);
-        }
-    }
-    Trace("=== Rhino Multi Tool v12.2 startup ===");
     INITCOMMONCONTROLSEX ic = {sizeof(ic), ICC_STANDARD_CLASSES | ICC_BAR_CLASSES};
     InitCommonControlsEx(&ic);
     HMODULE hRich = LoadLibrary("Msftedit.dll");
