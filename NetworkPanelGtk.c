@@ -350,20 +350,24 @@ static gpointer PortScanThread(gpointer data) {
                 ip, p1, p2, s.nPortTimeout, s.nScanDelay);
 
     int port = p1, total = p2 - p1 + 1;
-    double start = Now(), next = start;
+    double start = Now(), next = start, lastUi = 0;
     while ((port <= p2 || n) && !Stopped(ts)) {
         double now = Now(), wake = now + 100;
-        if (port <= p2 && now >= next && n < MAX_PROBES) {
+        while (port <= p2 && n < MAX_PROBES && (s.nScanDelay == 0 || now >= next)) {
             fds[n].fd = StartConnect(ip, port);
             fds[n].events = POLLOUT;
+            fds[n].revents = 0;
             if (fds[n].fd >= 0) {
                 probes[n].port = port;
                 probes[n++].deadline = now + s.nPortTimeout;
             } else scanned++;
             port++;
-            next = now + s.nScanDelay;
+            if (s.nScanDelay > 0) {
+                next += s.nScanDelay;
+                if (next < now - s.nScanDelay) next = now + s.nScanDelay;
+            }
         }
-        if (port <= p2) wake = MIN(wake, next);
+        if (port <= p2 && s.nScanDelay > 0) wake = MIN(wake, next);
         for (int i = 0; i < n; i++) wake = MIN(wake, probes[i].deadline);
         poll(fds, n, MAX(0, (int)ceil(wake - now)));
 
@@ -388,8 +392,11 @@ static gpointer PortScanThread(gpointer data) {
         ts->dSpeed = now > start ? scanned * 1000.0 / (now - start) : 0;
         ts->dProgress = (double)scanned / total;
         g_mutex_unlock(&g_cs);
-        if (port <= p2) Tool_Live(ts, -1, "[Scan] -> Trying %s | %d  (%d/%d, %d open)", ip, port, scanned, total, open);
-        else Tool_Live(ts, -1, "Waiting... %d/%d scanned", scanned, total);
+        if (now - lastUi >= 50.0) {
+            lastUi = now;
+            if (port <= p2) Tool_Live(ts, -1, "[Scan] -> Trying %s | %d  (%d/%d, %d open)", ip, port, scanned, total, open);
+            else Tool_Live(ts, -1, "Waiting... %d/%d scanned", scanned, total);
+        }
     }
     while (n) close(fds[--n].fd);
 
@@ -954,7 +961,7 @@ static void LoadSettings(void) {
         };
         gboolean *tools = g_key_file_get_boolean_list(k, "settings", "tools", &n, NULL);
         if (n == NUM_TOOLS && s.nTheme >= 0 && s.nTheme < NUM_THEMES && s.nPortTimeout >= 100 && s.nPortTimeout <= 2000 &&
-            s.nPingTimeout >= 500 && s.nPingTimeout <= 5000 && s.nScanDelay >= 5 && s.nScanDelay <= 200) {
+            s.nPingTimeout >= 500 && s.nPingTimeout <= 5000 && s.nScanDelay >= 0 && s.nScanDelay <= 200) {
             memcpy(s.bToolVisible, tools, sizeof(s.bToolVisible));
             g_Settings = s;
         }
@@ -1469,6 +1476,7 @@ static gboolean DrawBackground(GtkWidget *w, cairo_t *cr, gpointer data) {
 }
 
 static void UpdateAll(void) {
+    if (g_hWnd) gtk_widget_queue_draw(g_hWnd);
     GtkWidget *w[] = {g_hLive, g_hProgress, g_hStats, g_hActivity, g_hGraph, g_hQuality, g_hJitter, g_hHistory};
     for (int i = 0; i < G_N_ELEMENTS(w); i++) gtk_widget_queue_draw(w[i]);
     for (int i = 0; i < NUM_TOOLS; i++) gtk_widget_queue_draw(g_hBtns[i]);

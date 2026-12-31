@@ -909,7 +909,7 @@ void LoadSettings(void) {
                 if (tmp.nTheme >= 0 && tmp.nTheme <= 5 &&
                     tmp.nPortTimeout >= 100 && tmp.nPortTimeout <= 2000 &&
                     tmp.nPingTimeout >= 500 && tmp.nPingTimeout <= 5000 &&
-                    tmp.nScanDelay >= 5 && tmp.nScanDelay <= 200) {
+                    tmp.nScanDelay >= 0 && tmp.nScanDelay <= 200) {
                     g_Settings = tmp;
                 }
             }
@@ -1221,24 +1221,29 @@ DWORD WINAPI PortScanThread(LPVOID lp) {
         /* the window is closing and waits for this thread */
         if (ts->bStop && !IsWindowVisible(g_hWnd)) return 0;
 
-        int wait = 20;
-        if (port <= p2 && !ts->bStop && n < MAX_PROBES) {
-            if (now >= next) {
-                SOCKET s = StartConnect(ip, port);
-                if (s != INVALID_SOCKET) {
-                    fds[n].fd = s;
-                    fds[n].events = POLLOUT;
-                    fds[n].revents = 0;
-                    probes[n].port = port;
-                    probes[n++].deadline = Now() + g_Settings.nPortTimeout;
-                } else scanned++;
-                ts->nCurPort = port++;
-                next = now + delay;
+        int wait = 10;
+        while (port <= p2 && !ts->bStop && n < MAX_PROBES && (delay == 0 || now >= next)) {
+            SOCKET s = StartConnect(ip, port);
+            if (s != INVALID_SOCKET) {
+                fds[n].fd = s;
+                fds[n].events = POLLOUT;
+                fds[n].revents = 0;
+                probes[n].port = port;
+                probes[n++].deadline = Now() + g_Settings.nPortTimeout;
+            } else scanned++;
+            ts->nCurPort = port++;
+            if (delay > 0) {
+                next += delay;
+                if (next < now - delay) next = now + delay;
             }
+        }
+        if (port <= p2 && !ts->bStop && delay > 0 && n < MAX_PROBES) {
             int left = (int)ceil(next - Now());
             wait = min(wait, max(left, 0));
         }
-        if (!n || WSAPoll(fds, n, wait) == SOCKET_ERROR) Sleep(wait);
+        if (!n || WSAPoll(fds, n, wait) == SOCKET_ERROR) {
+            if (wait > 0) Sleep(wait);
+        }
 
         now = Now();
         for (int i = 0; i < n; i++) {
@@ -2439,7 +2444,7 @@ LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         y += 42;
         CreateWindow("STATIC", "SCAN RATE (interval ms)", WS_CHILD | WS_VISIBLE, 20, y, 180, 16, h, NULL, hi, NULL);
         hThreadSlider = CreateWindow(TRACKBAR_CLASS, "", WS_CHILD | WS_VISIBLE | TBS_HORZ, 20, y + 16, 200, 22, h, NULL, hi, NULL);
-        SendMessage(hThreadSlider, TBM_SETRANGE, TRUE, MAKELPARAM(5, 200));
+        SendMessage(hThreadSlider, TBM_SETRANGE, TRUE, MAKELPARAM(0, 200));
         SendMessage(hThreadSlider, TBM_SETPOS, TRUE, g_Settings.nScanDelay);
         sprintf(buf, "%dms", g_Settings.nScanDelay);
         hThreadLabel = CreateWindow("STATIC", buf, WS_CHILD | WS_VISIBLE, 225, y + 18, 50, 16, h, NULL, hi, NULL);
