@@ -60,7 +60,7 @@ typedef struct {
     BOOL bToolVisible[NUM_TOOLS];
 } Settings;
 
-Settings g_Settings = {0, 500, 1000, 15, TRUE, TRUE, FALSE, {TRUE,TRUE,TRUE,TRUE,TRUE,TRUE}};
+Settings g_Settings = {3, 500, 1000, 15, TRUE, TRUE, FALSE, {TRUE,TRUE,TRUE,TRUE,TRUE,TRUE}};
 BOOL g_bSettingsOpen = FALSE;
 HWND g_hSettingsWnd = NULL;
 typedef struct {
@@ -71,6 +71,9 @@ typedef struct {
 
 WinState g_WinState = {0};
 int g_nDpi = 96;
+static HICON g_hLogoIcon = NULL;
+static RECT g_rcCtrlCard = {0};
+static RECT g_rcOutCard = {0};
 BOOL g_bSidebarVisible = TRUE;
 int g_nWinWidth = APP_WIDTH, g_nWinHeight = APP_HEIGHT;
 
@@ -107,36 +110,36 @@ Theme g_Themes[] = {
     {RGB(150,28,42), RGB(210,55,75), RGB(255,85,105), RGB(70,10,20), RGB(40,6,12), RGB(105,25,40), RGB(28,75,42), RGB(155,38,58), RGB(215,58,78), RGB(195,55,75), RGB(28,8,15), RGB(60,12,20)},
     {RGB(28,80,150), RGB(55,120,210), RGB(85,150,255), RGB(10,30,70), RGB(6,18,40), RGB(25,60,105), RGB(28,75,42), RGB(38,90,155), RGB(58,120,215), RGB(55,120,195), RGB(8,15,28), RGB(12,25,55)},
     {RGB(28,130,60), RGB(55,180,85), RGB(85,220,115), RGB(10,50,20), RGB(6,30,12), RGB(25,90,45), RGB(28,75,42), RGB(38,130,68), RGB(58,180,98), RGB(55,160,85), RGB(8,22,12), RGB(12,45,20)},
-    {RGB(100,40,150), RGB(140,70,200), RGB(180,100,255), RGB(40,15,60), RGB(25,8,38), RGB(75,35,105), RGB(28,75,42), RGB(110,50,155), RGB(150,80,205), RGB(130,70,180), RGB(18,8,25), RGB(40,15,55)},
+    {RGB(138,43,226), RGB(168,85,247), RGB(192,132,252), RGB(48,20,76), RGB(26,12,44), RGB(107,33,168), RGB(28,75,42), RGB(138,43,226), RGB(168,85,247), RGB(168,85,247), RGB(24,16,38), RGB(42,20,66)},
     {RGB(180,80,20), RGB(220,120,40), RGB(255,160,70), RGB(70,30,8), RGB(45,18,4), RGB(130,60,20), RGB(28,75,42), RGB(180,90,30), RGB(220,130,50), RGB(200,100,40), RGB(25,12,6), RGB(60,25,10)},
     {RGB(20,130,150), RGB(40,180,200), RGB(70,220,240), RGB(8,50,60), RGB(4,30,38), RGB(18,100,115), RGB(28,75,42), RGB(30,140,160), RGB(50,190,210), RGB(40,170,190), RGB(6,20,24), RGB(10,45,55)}
 };
 
-#define C_BG            RGB(8,6,10)
-#define C_PANEL         RGB(18,14,22)
-#define C_INPUT         RGB(28,22,34)
-#define C_OUTPUT        RGB(5,4,7)
-#define C_BTN_RUN       RGB(22,90,48)
-#define C_BTN_RUN_LT    RGB(38,145,72)
-#define C_BTN_STOP      RGB(125,28,28)
-#define C_BTN_NORM      RGB(48,18,28)
-#define C_TEXT          RGB(248,244,252)
-#define C_TEXT_DIM      RGB(105,95,115)
-#define C_TEXT_LIVE     RGB(255,215,75)
-#define C_TEXT_RUN      RGB(95,255,125)
-#define C_TEXT_CYAN     RGB(75,215,255)
-#define C_TEXT_OK       RGB(75,225,115)
-#define C_PROG_BG      RGB(25,18,30)
-#define C_STAT_BG      RGB(22,16,28)
-#define C_STAT_BD      RGB(70,30,45)
-#define C_GRAPH_BG     RGB(12,8,16)
-#define C_GRAPH_GRID   RGB(38,28,42)
-#define C_QUAL_LOW     RGB(215,55,55)
-#define C_QUAL_MED     RGB(215,175,55)
-#define C_QUAL_HIGH    RGB(55,215,95)
-#define C_HIDDEN_BG    RGB(15,10,18)
-#define C_HIDDEN_TEXT  RGB(80,60,90)
-#define C_SETTINGS_BG  RGB(12,10,16)
+#define C_BG            RGB(13,9,20)
+#define C_PANEL         RGB(22,16,32)
+#define C_INPUT         RGB(28,21,42)
+#define C_OUTPUT        RGB(11,8,17)
+#define C_BTN_RUN       RGB(26,122,56)
+#define C_BTN_RUN_LT    RGB(38,152,74)
+#define C_BTN_STOP      RGB(150,32,42)
+#define C_BTN_NORM      RGB(36,27,54)
+#define C_TEXT          RGB(240,236,248)
+#define C_TEXT_DIM      RGB(148,138,174)
+#define C_TEXT_LIVE     RGB(252,206,72)
+#define C_TEXT_RUN      RGB(92,244,138)
+#define C_TEXT_CYAN     RGB(192,132,252)
+#define C_TEXT_OK       RGB(72,232,118)
+#define C_PROG_BG       RGB(26,20,38)
+#define C_STAT_BG       RGB(22,16,32)
+#define C_STAT_BD       RGB(52,38,76)
+#define C_GRAPH_BG      RGB(17,12,26)
+#define C_GRAPH_GRID    RGB(42,31,62)
+#define C_QUAL_LOW      RGB(246,90,98)
+#define C_QUAL_MED      RGB(248,198,66)
+#define C_QUAL_HIGH     RGB(72,232,118)
+#define C_HIDDEN_BG     RGB(26,19,38)
+#define C_HIDDEN_TEXT   RGB(148,138,174)
+#define C_SETTINGS_BG   RGB(18,13,28)
 #define C_SCROLLBAR    RGB(35,20,28)
 
 #define T g_Themes[g_Settings.nTheme]
@@ -193,7 +196,7 @@ typedef struct { char target[64], tool[16], result[32], time[20]; } HistoryEntry
 HistoryEntry g_History[10];
 int g_nHistoryCount = 0;
 
-const char* g_szTools[] = {"PORT SCAN", "TCP PING", "ICMP PING", "DNS", "ISP/GEO", "UPSTREAM"};
+const char* g_szTools[] = {"Port Scan", "TCP Ping", "ICMP Ping", "DNS", "ISP / Geo", "Upstream"};
 const char* g_szThemes[] = {"Red", "Blue", "Green", "Purple", "Orange", "Cyan"};
 
 typedef struct { const char* name; int start, end; } PortPreset;
@@ -649,31 +652,26 @@ static void ShowWatermarkIfEmpty(int t) {
 
     SetWindowText(g_hOutput, "");
 
-    char buf[512];
-    snprintf(buf, sizeof(buf),
-        "\r\n\r\n\r\n\r\n\r\n\r\n\r\n"
-        "%s\r\n\r\n"
-        "Enter a target above and press RUN to begin.",
-        g_szTools[t]);
+    char buf[256];
+    snprintf(buf, sizeof(buf), "\r\n  %s: enter a target above and press Run.", g_szTools[t]);
 
     SendMessage(g_hOutput, EM_SETSEL, 0, 0);
 
     PARAFORMAT pf = {0};
     pf.cbSize = sizeof(pf);
     pf.dwMask = PFM_ALIGNMENT;
-    pf.wAlignment = PFA_CENTER;
+    pf.wAlignment = PFA_LEFT;
     SendMessage(g_hOutput, EM_SETPARAFORMAT, 0, (LPARAM)&pf);
 
     CHARFORMAT cf = {0};
     cf.cbSize = sizeof(CHARFORMAT);
     cf.dwMask = CFM_COLOR | CFM_FACE | CFM_SIZE;
     cf.crTextColor = C_TEXT_DIM;
-    cf.yHeight = 260;
+    cf.yHeight = 200;
     strcpy(cf.szFaceName, "Consolas");
     SendMessage(g_hOutput, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
 
     SendMessage(g_hOutput, EM_REPLACESEL, FALSE, (LPARAM)buf);
-
     SendMessage(g_hOutput, EM_SETSEL, 0, 0);
 }
 
@@ -996,79 +994,169 @@ static void CalcInitialWindowRect(RECT* out, BOOL* outMax) {
 }
 
 
+static BOOL GraphHasData(void) {
+    for (int i = 0; i < PING_HISTORY; i++) if (g_dPingHist[i] > 0.0) return TRUE;
+    return FALSE;
+}
+
+static BOOL AnyToolRunning(void) {
+    for (int i = 0; i < NUM_TOOLS; i++) if (g_Tools[i].bRunning) return TRUE;
+    return FALSE;
+}
+
 void LayoutControls(int w, int h) {
+    if (w < S(400) || h < S(300)) return;
     g_nWinWidth = w;
     g_nWinHeight = h;
-    g_bSidebarVisible = (w >= SIDEBAR_THRESHOLD);
-    int sidebarW = g_bSidebarVisible ? SIDEBAR_WIDTH : 0;
-    int contentW = w - sidebarW - 30;
+    g_bSidebarVisible = (w >= S(SIDEBAR_THRESHOLD));
+    BOOL showRight = g_bSidebarVisible;
+    int pad = S(16);
+    int gap = S(8);
+    int rw = showRight ? S(248) : 0;
+    int lw = w - pad * 2 - (showRight ? (rw + gap) : 0);
 
-    int btnW = 110, btnH = 30, btnGap = 4;
-    int btnsPerRow = (contentW + btnGap) / (btnW + btnGap);
-    if (btnsPerRow < 3) btnsPerRow = 3;
-    if (btnsPerRow > NUM_TOOLS) btnsPerRow = NUM_TOOLS;
+    int hdrY = S(12), hdrH = S(40);
+    int tabY = hdrY + hdrH + gap, tabH = S(32);
 
-    int visIdx = 0;
+    int nVis = 0;
+    for (int i = 0; i < NUM_TOOLS; i++) if (g_Settings.bToolVisible[i]) nVis++;
+    if (nVis == 0) nVis = 1;
+    int tabW = (w - pad * 2 - (nVis - 1) * gap) / nVis;
+    int tx = pad;
     for (int i = 0; i < NUM_TOOLS; i++) {
-        if (!g_Settings.bToolVisible[i]) { ShowWindow(g_hToolBtns[i], SW_HIDE); continue; }
-        int row = visIdx / btnsPerRow, col = visIdx % btnsPerRow;
-        int bx = 15 + col * (btnW + btnGap), by = 12 + row * (btnH + 4);
-        if (bx + btnW <= w - sidebarW - 10) {
-            MoveWindow(g_hToolBtns[i], bx, by, btnW, btnH, TRUE);
+        if (g_Settings.bToolVisible[i]) {
             ShowWindow(g_hToolBtns[i], SW_SHOW);
-        } else ShowWindow(g_hToolBtns[i], SW_HIDE);
-        visIdx++;
+            MoveWindow(g_hToolBtns[i], tx, tabY, tabW, tabH, TRUE);
+            tx += tabW + gap;
+        } else {
+            ShowWindow(g_hToolBtns[i], SW_HIDE);
+        }
     }
-    int visibleCount = max(visIdx, 1);
-    int toolRows = (visibleCount + btnsPerRow - 1) / btnsPerRow;
-    int liveY = 12 + toolRows * (btnH + 4) + 8;
 
-    MoveWindow(g_hLive, 15, liveY, contentW, 45, TRUE);
+    int ctrlY = tabY + tabH + gap;
+    int ctrlPad = S(12);
+    int row1Y = ctrlY + ctrlPad;
+    int row2Y = row1Y + S(20) + S(6);
+    int inH = S(32);
+    int row3Y = row2Y + inH + S(10);
+    int liveH = S(28);
+    int ctrlH = (row3Y + liveH + ctrlPad) - ctrlY;
+    g_rcCtrlCard.left = pad; g_rcCtrlCard.top = ctrlY;
+    g_rcCtrlCard.right = pad + lw; g_rcCtrlCard.bottom = ctrlY + ctrlH;
 
-    int iy = liveY + 55;
-    int inputW = min(contentW - 230, 550);
+    int ix = pad + ctrlPad;
+    int iw = lw - ctrlPad * 2;
+    int btnH = S(32);
+    int btnRunW = S(84);
+    int btnStopW = S(84);
+    int btnActW = S(88);
+    int btnSetW = S(96);
 
-    MoveWindow(g_hLblHost, 20, iy, 80, 16, TRUE);
-    MoveWindow(g_hInputHost, 20, iy + 18, inputW, 32, TRUE);
-    MoveWindow(g_hLblPort, inputW + 35, iy, 60, 16, TRUE);
-    MoveWindow(g_hInputPort, inputW + 35, iy + 18, 70, 32, TRUE);
-    MoveWindow(g_hLblPort2, inputW + 115, iy, 60, 16, TRUE);
-    MoveWindow(g_hInputPort2, inputW + 115, iy + 18, 70, 32, TRUE);
+    int p1w = (g_nTool == 0 || g_nTool == 1) ? S(80) : 0;
+    int p2w = (g_nTool == 0) ? S(80) : 0;
+    int portBlock = (p1w ? p1w + gap : 0) + (p2w ? p2w + gap : 0);
+    int actionBlock = btnRunW + gap + btnStopW + gap + btnActW * 3 + btnSetW + gap * 4;
+    int hostW = iw - portBlock - actionBlock - gap;
+    BOOL compact = (hostW < S(160));
+    if (compact) {
+        hostW = iw - portBlock - (btnRunW + gap + btnStopW + gap);
+        if (hostW < S(120)) hostW = S(120);
+    }
 
-    int by2 = iy + 57;
-    MoveWindow(g_hBtnRun, 20, by2, 80, 40, TRUE);
-    MoveWindow(g_hBtnStop, 108, by2, 80, 40, TRUE);
-    MoveWindow(g_hBtnClear, 196, by2, 65, 40, TRUE);
-    MoveWindow(g_hBtnExport, 269, by2, 65, 40, TRUE);
-    MoveWindow(g_hBtnPreset, 342, by2, 65, 40, TRUE);
-    MoveWindow(g_hBtnSettings, 415, by2, 75, 40, TRUE);
+    MoveWindow(g_hLblHost, ix, row1Y, hostW, S(18), TRUE);
+    MoveWindow(g_hInputHost, ix, row2Y, hostW, inH, TRUE);
+    int cx = ix + hostW + gap;
+    if (p1w) {
+        MoveWindow(g_hLblPort, cx, row1Y, p1w, S(18), TRUE);
+        MoveWindow(g_hInputPort, cx, row2Y, p1w, inH, TRUE);
+        cx += p1w + gap;
+    }
+    if (p2w) {
+        MoveWindow(g_hLblPort2, cx, row1Y, p2w, S(18), TRUE);
+        MoveWindow(g_hInputPort2, cx, row2Y, p2w, inH, TRUE);
+        cx += p2w + gap;
+    }
 
-    int progW = contentW - 520;
-    if (progW < 80) progW = 80;
-    MoveWindow(g_hProgress, 510, by2 + 5, progW, 30, TRUE);
-
-    int oy = by2 + 50;
-    MoveWindow(g_hOutput, 15, oy, contentW, h - oy - 15, TRUE);
-
-    if (g_bSidebarVisible) {
-        int sx = w - SIDEBAR_WIDTH + 5;
-        MoveWindow(g_hStats, sx, liveY, 175, 100, TRUE);
-        MoveWindow(g_hActivity, sx, liveY + 108, 175, 85, TRUE);
-        MoveWindow(g_hGraph, sx, liveY + 201, 175, 110, TRUE);
-        MoveWindow(g_hQuality, sx, liveY + 319, 85, 70, TRUE);
-        MoveWindow(g_hJitter, sx + 90, liveY + 319, 85, 70, TRUE);
-        MoveWindow(g_hSysInfo, sx, liveY + 397, 175, 75, TRUE);
-        MoveWindow(g_hHistory, sx, liveY + 480, 175, 90, TRUE);
-        ShowWindow(g_hStats, SW_SHOW);
-        ShowWindow(g_hActivity, SW_SHOW);
-        ShowWindow(g_hGraph, g_Settings.bShowGraph ? SW_SHOW : SW_HIDE);
-        ShowWindow(g_hQuality, SW_SHOW);
-        ShowWindow(g_hJitter, SW_SHOW);
-        ShowWindow(g_hSysInfo, SW_SHOW);
-        ShowWindow(g_hHistory, g_Settings.bShowHistory ? SW_SHOW : SW_HIDE);
+    MoveWindow(g_hBtnRun, cx, row2Y, btnRunW, btnH, TRUE); cx += btnRunW + gap;
+    MoveWindow(g_hBtnStop, cx, row2Y, btnStopW, btnH, TRUE); cx += btnStopW + gap;
+    if (!compact) {
+        MoveWindow(g_hBtnClear, cx, row2Y, btnActW, btnH, TRUE); cx += btnActW + gap;
+        MoveWindow(g_hBtnExport, cx, row2Y, btnActW, btnH, TRUE); cx += btnActW + gap;
+        MoveWindow(g_hBtnPreset, cx, row2Y, btnActW, btnH, TRUE); cx += btnActW + gap;
+        MoveWindow(g_hBtnSettings, ix + iw - btnSetW, row2Y, btnSetW, btnH, TRUE);
     } else {
-        ShowWindow(g_hStats, SW_HIDE); ShowWindow(g_hActivity, SW_HIDE); ShowWindow(g_hGraph, SW_HIDE);
-        ShowWindow(g_hQuality, SW_HIDE); ShowWindow(g_hJitter, SW_HIDE); ShowWindow(g_hSysInfo, SW_HIDE);
+        int b2y = row3Y;
+        MoveWindow(g_hBtnClear, ix, b2y, btnActW, btnH, TRUE);
+        MoveWindow(g_hBtnExport, ix + btnActW + gap, b2y, btnActW, btnH, TRUE);
+        MoveWindow(g_hBtnPreset, ix + (btnActW + gap) * 2, b2y, btnActW, btnH, TRUE);
+        MoveWindow(g_hBtnSettings, ix + iw - btnSetW, b2y, btnSetW, btnH, TRUE);
+        row3Y = b2y + btnH + gap;
+        ctrlH = (row3Y + liveH + ctrlPad) - ctrlY;
+        g_rcCtrlCard.bottom = ctrlY + ctrlH;
+    }
+
+    int progW = S(160);
+    int liveW = iw - progW - gap;
+    if (liveW < S(120)) liveW = S(120);
+    MoveWindow(g_hLive, ix, row3Y, liveW, liveH, TRUE);
+    MoveWindow(g_hProgress, ix + liveW + gap, row3Y, progW, liveH, TRUE);
+
+    int outY = ctrlY + ctrlH + gap;
+    int bottomY = h - pad;
+    int outH = bottomY - outY;
+    if (outH < S(100)) outH = S(100);
+    g_rcOutCard.left = pad; g_rcOutCard.top = outY;
+    g_rcOutCard.right = pad + lw; g_rcOutCard.bottom = outY + outH;
+    MoveWindow(g_hOutput, pad + S(6), outY + S(6), lw - S(12), outH - S(12), TRUE);
+
+    HWND rPanels[] = { g_hStats, g_hActivity, g_hGraph, g_hQuality, g_hJitter, g_hSysInfo, g_hHistory };
+    for (int i = 0; i < 7; i++) ShowWindow(rPanels[i], showRight ? SW_SHOW : SW_HIDE);
+    if (!showRight) return;
+
+    int rx = pad + lw + gap;
+    int ry = ctrlY;
+    int avail = bottomY - ry;
+    int colH = S(32);
+
+    BOOL actOpen = AnyToolRunning();
+    BOOL graphOpen = g_Settings.bShowGraph && GraphHasData();
+    BOOL pingActive = (g_nTool == 1 || g_nTool == 2) && g_Tools[g_nTool].nPingSeq > 0;
+    BOOL sysOpen = g_bSysInfoRevealed;
+    BOOL histOpen = g_Settings.bShowHistory && g_nHistoryCount > 0;
+
+    int statsH = S(132);
+    int actH = actOpen ? S(76) : colH;
+    int graphH = g_Settings.bShowGraph ? (graphOpen ? S(112) : colH) : 0;
+    int qjH = pingActive ? S(76) : colH;
+    int sysH = sysOpen ? S(92) : colH;
+    int histH = g_Settings.bShowHistory ? (histOpen ? S(96) : colH) : 0;
+
+    int visibleGaps = 3 + (g_Settings.bShowGraph ? 1 : 0) + (g_Settings.bShowHistory ? 1 : 0);
+    int totalH = statsH + actH + graphH + qjH + sysH + histH + visibleGaps * gap;
+    int extra = avail - totalH;
+    if (extra > 0) {
+        if (histOpen) histH += extra;
+        else if (graphOpen) graphH += extra;
+        else statsH += extra;
+    }
+
+    int cy = ry;
+    MoveWindow(g_hStats, rx, cy, rw, statsH, TRUE); cy += statsH + gap;
+    MoveWindow(g_hActivity, rx, cy, rw, actH, TRUE); cy += actH + gap;
+    if (g_Settings.bShowGraph) {
+        ShowWindow(g_hGraph, SW_SHOW);
+        MoveWindow(g_hGraph, rx, cy, rw, graphH, TRUE); cy += graphH + gap;
+    } else {
+        ShowWindow(g_hGraph, SW_HIDE);
+    }
+    int hw = (rw - gap) / 2;
+    MoveWindow(g_hQuality, rx, cy, hw, qjH, TRUE);
+    MoveWindow(g_hJitter, rx + hw + gap, cy, rw - hw - gap, qjH, TRUE); cy += qjH + gap;
+    MoveWindow(g_hSysInfo, rx, cy, rw, sysH, TRUE); cy += sysH + gap;
+    if (g_Settings.bShowHistory) {
+        ShowWindow(g_hHistory, SW_SHOW);
+        MoveWindow(g_hHistory, rx, cy, rw, histH, TRUE);
+    } else {
         ShowWindow(g_hHistory, SW_HIDE);
     }
 }
@@ -2438,7 +2526,7 @@ LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             InvalidateRect(g_hWnd, NULL, TRUE);
         }
         else if (id == 4041) {
-            g_Settings.nTheme = 0;
+            g_Settings.nTheme = 3;
             g_Settings.nPortTimeout = 500;
             g_Settings.nPingTimeout = 1000;
             g_Settings.nScanDelay = 15;
@@ -2446,8 +2534,7 @@ LRESULT CALLBACK SettingsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             g_Settings.bShowHistory = TRUE;
             g_Settings.bSoundOnComplete = FALSE;
             for (int i = 0; i < NUM_TOOLS; i++) g_Settings.bToolVisible[i] = TRUE;
-            SendMessage(hThemeBtns[0], BM_SETCHECK, BST_CHECKED, 0);
-            for (int i = 1; i < 6; i++) SendMessage(hThemeBtns[i], BM_SETCHECK, BST_UNCHECKED, 0);
+            for (int i = 0; i < 6; i++) SendMessage(hThemeBtns[i], BM_SETCHECK, i == 3 ? BST_CHECKED : BST_UNCHECKED, 0);
             SendMessage(hPortSlider, TBM_SETPOS, TRUE, 500); SetWindowText(hPortLabel, "500ms");
             SendMessage(hPingSlider, TBM_SETPOS, TRUE, 1000); SetWindowText(hPingLabel, "1000ms");
             SendMessage(hThreadSlider, TBM_SETPOS, TRUE, 15); SetWindowText(hThreadLabel, "15ms");
@@ -2524,38 +2611,123 @@ void ShowSettingsDialog(void) {
 }
 
 
-static int DrawPanelFrame(HDC hdc, const RECT *rc, const char *title, COLORREF fill) {
-    HBRUSH hb = CreateSolidBrush(fill);
-    FillRect(hdc, (RECT *)rc, hb);
-    DeleteObject(hb);
+static void FillRoundRect(HDC hdc, const RECT* rc, int r, COLORREF fill, COLORREF border) {
+    HBRUSH br = CreateSolidBrush(fill);
+    HPEN pen = border == (COLORREF)-1 ? (HPEN)GetStockObject(NULL_PEN) : CreatePen(PS_SOLID, 1, border);
+    HGDIOBJ ob = SelectObject(hdc, br);
+    HGDIOBJ op = SelectObject(hdc, pen);
+    RoundRect(hdc, rc->left, rc->top, rc->right, rc->bottom, r * 2, r * 2);
+    SelectObject(hdc, ob);
+    SelectObject(hdc, op);
+    DeleteObject(br);
+    if (border != (COLORREF)-1) DeleteObject(pen);
+}
 
-    HPEN hp = CreatePen(PS_SOLID, 1, C_STAT_BD);
-    HGDIOBJ oldPen = SelectObject(hdc, hp);
-    HGDIOBJ oldBr  = SelectObject(hdc, GetStockObject(NULL_BRUSH));
-    Rectangle(hdc, rc->left, rc->top, rc->right, rc->bottom);
-    SelectObject(hdc, oldPen);
-    SelectObject(hdc, oldBr);
-    DeleteObject(hp);
+static void DrawBtnIcon(HDC hdc, int id, int x, int y, COLORREF color) {
+    HPEN pen = CreatePen(PS_SOLID, max(1, S(1)), color);
+    HBRUSH br = CreateSolidBrush(color);
+    HGDIOBJ op = SelectObject(hdc, pen);
+    HGDIOBJ ob = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+    int sz = S(12);
+    if (id == ID_TOOL_BASE + 0) {
+        Ellipse(hdc, x, y, x + sz, y + sz);
+        Ellipse(hdc, x + S(3), y + S(3), x + sz - S(3), y + sz - S(3));
+        MoveToEx(hdc, x + sz / 2, y + sz / 2, NULL);
+        LineTo(hdc, x + sz - S(1), y + S(2));
+    } else if (id == ID_TOOL_BASE + 1) {
+        POINT pts[6] = {{x+S(7),y},{x+S(2),y+S(7)},{x+S(6),y+S(7)},{x+S(5),y+sz},{x+S(10),y+S(5)},{x+S(6),y+S(5)}};
+        SelectObject(hdc, br);
+        Polygon(hdc, pts, 6);
+    } else if (id == ID_TOOL_BASE + 2) {
+        MoveToEx(hdc, x, y + S(6), NULL);
+        LineTo(hdc, x + S(3), y + S(6));
+        LineTo(hdc, x + S(5), y + S(2));
+        LineTo(hdc, x + S(7), y + S(10));
+        LineTo(hdc, x + S(9), y + S(6));
+        LineTo(hdc, x + sz, y + S(6));
+    } else if (id == ID_TOOL_BASE + 3) {
+        Ellipse(hdc, x, y, x + sz, y + sz);
+        MoveToEx(hdc, x + S(1), y + sz / 2, NULL); LineTo(hdc, x + sz - S(1), y + sz / 2);
+        MoveToEx(hdc, x + sz / 2, y + S(1), NULL); LineTo(hdc, x + sz / 2, y + sz - S(1));
+    } else if (id == ID_TOOL_BASE + 4) {
+        Ellipse(hdc, x + S(2), y, x + sz - S(2), y + S(8));
+        MoveToEx(hdc, x + S(3), y + S(7), NULL); LineTo(hdc, x + sz / 2, y + sz); LineTo(hdc, x + sz - S(3), y + S(7));
+    } else if (id == ID_TOOL_BASE + 5) {
+        MoveToEx(hdc, x + sz / 2, y + S(2), NULL); LineTo(hdc, x + S(2), y + S(10));
+        MoveToEx(hdc, x + sz / 2, y + S(2), NULL); LineTo(hdc, x + sz - S(2), y + S(10));
+        SelectObject(hdc, br);
+        Ellipse(hdc, x + S(4), y, x + S(8), y + S(4));
+        Ellipse(hdc, x, y + S(8), x + S(4), y + sz);
+        Ellipse(hdc, x + S(8), y + S(8), x + sz, y + sz);
+    } else if (id == ID_BTN_RUN) {
+        POINT pts[3] = {{x + S(2), y + S(1)}, {x + S(10), y + S(6)}, {x + S(2), y + S(11)}};
+        SelectObject(hdc, br);
+        Polygon(hdc, pts, 3);
+    } else if (id == ID_BTN_STOP) {
+        RECT r = {x + S(2), y + S(2), x + S(10), y + S(10)};
+        FillRect(hdc, &r, br);
+    } else if (id == ID_BTN_CLEAR) {
+        MoveToEx(hdc, x + S(2), y + S(2), NULL); LineTo(hdc, x + S(10), y + S(10));
+        MoveToEx(hdc, x + S(10), y + S(2), NULL); LineTo(hdc, x + S(2), y + S(10));
+    } else if (id == ID_BTN_EXPORT) {
+        MoveToEx(hdc, x + S(6), y + S(1), NULL); LineTo(hdc, x + S(6), y + S(8));
+        MoveToEx(hdc, x + S(3), y + S(5), NULL); LineTo(hdc, x + S(6), y + S(8)); LineTo(hdc, x + S(9), y + S(5));
+        MoveToEx(hdc, x + S(2), y + S(11), NULL); LineTo(hdc, x + S(10), y + S(11));
+    } else if (id == ID_BTN_PRESET) {
+        MoveToEx(hdc, x + S(2), y + S(3), NULL); LineTo(hdc, x + S(10), y + S(3));
+        MoveToEx(hdc, x + S(2), y + S(6), NULL); LineTo(hdc, x + S(10), y + S(6));
+        MoveToEx(hdc, x + S(2), y + S(9), NULL); LineTo(hdc, x + S(10), y + S(9));
+    } else if (id == ID_BTN_SETTINGS) {
+        Ellipse(hdc, x + S(2), y + S(2), x + S(10), y + S(10));
+        SelectObject(hdc, br);
+        Ellipse(hdc, x + S(5), y + S(5), x + S(7), y + S(7));
+    }
+    SelectObject(hdc, op);
+    SelectObject(hdc, ob);
+    DeleteObject(pen);
+    DeleteObject(br);
+}
 
-    RECT lbar = {rc->left + 1, rc->top + 1, rc->left + 4, rc->bottom - 1};
-    HBRUSH abr = CreateSolidBrush(T.accentLt);
-    FillRect(hdc, &lbar, abr);
-    DeleteObject(abr);
+static int DrawCard(HDC hdc, const RECT* rc, const char* title, const char* collapsedNote, COLORREF bg) {
+    FillRect(hdc, rc, g_brBg);
+    FillRoundRect(hdc, rc, S(6), bg, C_STAT_BD);
+
+    int h = rc->bottom - rc->top;
+    BOOL compact = h <= S(38);
+    RECT lbar = {rc->left + 1, rc->top + S(6), rc->left + S(4), rc->bottom - S(6)};
+    if (lbar.bottom > lbar.top) {
+        HBRUSH abr = CreateSolidBrush(T.accentLt);
+        FillRect(hdc, &lbar, abr);
+        DeleteObject(abr);
+    }
 
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, T.accentLt);
     HGDIOBJ oldFont = SelectObject(hdc, g_fTool);
-    TextOut(hdc, rc->left + 10, rc->top + 4, title, (int)strlen(title));
+    if (compact) {
+        RECT rt = {rc->left + S(10), rc->top, rc->right - S(8), rc->bottom};
+        DrawText(hdc, title, -1, &rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        if (collapsedNote) {
+            SelectObject(hdc, g_fSmall);
+            SetTextColor(hdc, C_TEXT_DIM);
+            DrawText(hdc, collapsedNote, -1, &rt, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        }
+        SelectObject(hdc, oldFont);
+        return rc->bottom;
+    }
+
+    RECT rt = {rc->left + S(10), rc->top + S(4), rc->right - S(8), rc->top + S(26)};
+    DrawText(hdc, title, -1, &rt, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SelectObject(hdc, oldFont);
 
     HPEN sep = CreatePen(PS_SOLID, 1, C_STAT_BD);
-    oldPen = SelectObject(hdc, sep);
-    MoveToEx(hdc, rc->left + 8, rc->top + 19, NULL);
-    LineTo  (hdc, rc->right - 8, rc->top + 19);
+    HGDIOBJ oldPen = SelectObject(hdc, sep);
+    MoveToEx(hdc, rc->left + S(8), rc->top + S(28), NULL);
+    LineTo(hdc, rc->right - S(8), rc->top + S(28));
     SelectObject(hdc, oldPen);
     DeleteObject(sep);
 
-    return rc->top + 24;
+    return rc->top + S(34);
 }
 
 LRESULT CALLBACK LiveProc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -2564,50 +2736,39 @@ LRESULT CALLBACK LiveProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-
-        DrawGrad(hdc, &rc, T.liveBg, RGB(
-            GetRValue(T.liveBg) * 2 / 3,
-            GetGValue(T.liveBg) * 2 / 3,
-            GetBValue(T.liveBg) * 2 / 3), TRUE);
+        FillRect(hdc, &rc, g_brPanel);
+        FillRoundRect(hdc, &rc, S(6), T.liveBg, C_STAT_BD);
 
         ToolState* ts = &g_Tools[g_nTool];
         BOOL running = ts->bRunning;
         BOOL hasLive = *ts->szLive != 0;
 
-        COLORREF dotC;
+        COLORREF dotC = T.accentLt;
         if (running) {
             DWORD tick = GetTickCount() % 1500;
             double pt = (sin((double)tick / 1500.0 * 6.2831853) + 1.0) * 0.5;
             dotC = GlowLerp(RGB(30, 100, 45), C_TEXT_RUN, pt);
         } else if (hasLive) {
             dotC = C_TEXT_LIVE;
-        } else {
-            dotC = T.accentLt;
         }
-        int dotCx = 22, dotCy = (rc.top + rc.bottom) / 2;
+        int dotCx = S(18), dotCy = (rc.top + rc.bottom) / 2;
         COLORREF halo = RGB(
-            (GetRValue(dotC)     + GetRValue(T.liveBg) * 3) / 4,
-            (GetGValue(dotC)     + GetGValue(T.liveBg) * 3) / 4,
-            (GetBValue(dotC)     + GetBValue(T.liveBg) * 3) / 4);
+            (GetRValue(dotC) + GetRValue(T.liveBg) * 3) / 4,
+            (GetGValue(dotC) + GetGValue(T.liveBg) * 3) / 4,
+            (GetBValue(dotC) + GetBValue(T.liveBg) * 3) / 4);
         HBRUSH hBr = CreateSolidBrush(halo);
         SelectObject(hdc, GetStockObject(NULL_PEN));
         SelectObject(hdc, hBr);
-        Ellipse(hdc, dotCx - 10, dotCy - 10, dotCx + 10, dotCy + 10);
+        Ellipse(hdc, dotCx - S(8), dotCy - S(8), dotCx + S(8), dotCy + S(8));
         DeleteObject(hBr);
         HBRUSH dBr = CreateSolidBrush(dotC);
         SelectObject(hdc, dBr);
-        Ellipse(hdc, dotCx - 5, dotCy - 5, dotCx + 5, dotCy + 5);
+        Ellipse(hdc, dotCx - S(4), dotCy - S(4), dotCx + S(4), dotCy + S(4));
         DeleteObject(dBr);
 
-        HPEN rule = CreatePen(PS_SOLID, 1, T.accent);
-        SelectObject(hdc, rule);
-        MoveToEx(hdc, 0, rc.bottom - 1, NULL);
-        LineTo(hdc, rc.right, rc.bottom - 1);
-        DeleteObject(rule);
-
         SetBkMode(hdc, TRANSPARENT);
-        SelectObject(hdc, g_fBig);
-        rc.left = dotCx + 16;
+        SelectObject(hdc, g_fUI);
+        rc.left = dotCx + S(14);
         SetTextColor(hdc, hasLive ? C_TEXT_LIVE : (running ? C_TEXT_RUN : C_TEXT_DIM));
         DrawText(hdc, hasLive ? ts->szLive : (running ? "Running..." : "Ready"),
                  -1, &rc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -2618,9 +2779,7 @@ LRESULT CALLBACK LiveProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 
 LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (m == WM_ERASEBKGND) {
-        return 1;
-    }
+    if (m == WM_ERASEBKGND) return 1;
     if (m == WM_PAINT) {
         PAINTSTRUCT ps;
         HDC hdc = BeginPaint(h, &ps);
@@ -2631,64 +2790,34 @@ LRESULT CALLBACK ProgProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HBITMAP mbm = CreateCompatibleBitmap(hdc, rc.right, rc.bottom);
         HGDIOBJ oldBm = SelectObject(mdc, mbm);
 
-        HBRUSH hbBg = CreateSolidBrush(C_PROG_BG);
-        FillRect(mdc, &rc, hbBg);
-        DeleteObject(hbBg);
+        FillRect(mdc, &rc, g_brPanel);
+        FillRoundRect(mdc, &rc, S(6), C_PROG_BG, C_STAT_BD);
 
-        HPEN shad = CreatePen(PS_SOLID, 1, RGB(
-            GetRValue(C_PROG_BG) * 2 / 3,
-            GetGValue(C_PROG_BG) * 2 / 3,
-            GetBValue(C_PROG_BG) * 2 / 3));
-        HGDIOBJ oldP = SelectObject(mdc, shad);
-        MoveToEx(mdc, 0, 0, NULL); LineTo(mdc, rc.right, 0);
-        SelectObject(mdc, oldP);
-        DeleteObject(shad);
-
-        double frac;
-        if (g_Tools[g_nTool].dProgress >= 0.0)
-            frac = g_Tools[g_nTool].dProgress;
-        else
-            frac = (double)g_Tools[g_nTool].nProgress / 100.0;
+        ToolState* ts = &g_Tools[g_nTool];
+        double frac = (ts->dProgress >= 0.0) ? ts->dProgress : (ts->nProgress / 100.0);
         if (frac < 0.0) frac = 0.0;
         if (frac > 1.0) frac = 1.0;
 
         if (frac > 0.0) {
-            RECT rf = rc;
-            rf.top    += 1;
-            rf.bottom -= 1;
-            int fullW = rc.right - rc.left;
-            int w = (int)(fullW * frac + 0.5);
-            if (w < 1 && frac > 0.0) w = 1;
-            rf.right = rc.left + w;
-            DrawGrad(mdc, &rf, T.progFg, T.progGlow, FALSE);
-            if (rf.bottom - rf.top > 4) {
-                RECT glow = {rf.left, rf.bottom - 2, rf.right, rf.bottom};
-                HBRUSH gBr = CreateSolidBrush(T.accentLt);
-                FillRect(mdc, &glow, gBr);
-                DeleteObject(gBr);
-            }
+            int fillW = (int)(rc.right * frac + 0.5);
+            if (fillW < S(8)) fillW = S(8);
+            if (fillW > rc.right - 2) fillW = rc.right - 2;
+            RECT fr = {1, 1, fillW, rc.bottom - 1};
+            FillRoundRect(mdc, &fr, S(5), T.progFg, (COLORREF)-1);
         }
 
         char txt[16];
-        double pctF = frac * 100.0;
-        if (g_Tools[g_nTool].dProgress >= 0.0 && pctF < 10.0)
-            sprintf(txt, "%.1f%%", pctF);
-        else
-            sprintf(txt, "%d%%", (int)(pctF + 0.5));
+        if (ts->dProgress >= 0.0 && frac < 0.1) snprintf(txt, sizeof(txt), "%.1f%%", frac * 100.0);
+        else snprintf(txt, sizeof(txt), "%.0f%%", frac * 100.0);
         SetBkMode(mdc, TRANSPARENT);
-        SelectObject(mdc, g_fUI);
-        RECT rshadow = rc; rshadow.top += 1;
-        SetTextColor(mdc, RGB(0, 0, 0));
-        DrawText(mdc, txt, -1, &rshadow, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        SelectObject(mdc, g_fSmall);
         SetTextColor(mdc, frac > 0.0 ? C_TEXT : C_TEXT_DIM);
         DrawText(mdc, txt, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
         BitBlt(hdc, 0, 0, rc.right, rc.bottom, mdc, 0, 0, SRCCOPY);
-
         SelectObject(mdc, oldBm);
         DeleteObject(mbm);
         DeleteDC(mdc);
-
         EndPaint(h, &ps);
         return 0;
     }
@@ -2701,42 +2830,42 @@ LRESULT CALLBACK StatsProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-        int cy = DrawPanelFrame(hdc, &rc, "STATS", C_STAT_BG);
-
-        ToolState* ts = &g_Tools[g_nTool];
+        int y = DrawCard(hdc, &rc, "Stats", NULL, C_STAT_BG);
         SelectObject(hdc, g_fStats);
+        ToolState* ts = &g_Tools[g_nTool];
         char buf[64];
-        int y = cy;
-
+        int step = S(18), vx = S(66);
         if (g_nTool == 0) {
-            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "Scan:", 5);
-            SetTextColor(hdc, C_TEXT_CYAN); sprintf(buf, "%d/%d", ts->nScanned, ts->nTotal); TextOut(hdc, 57, y, buf, strlen(buf));
-            y += 14; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "Open:", 5);
-            SetTextColor(hdc, C_TEXT_OK); sprintf(buf, "%d", ts->nOpenPorts); TextOut(hdc, 57, y, buf, strlen(buf));
-            y += 14; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "Speed:", 6);
-            SetTextColor(hdc, C_TEXT_LIVE); sprintf(buf, "%.0f/s", ts->dSpeed); TextOut(hdc, 57, y, buf, strlen(buf));
-        }
-        else if (g_nTool == 1 || g_nTool == 2) {
-            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "Sent:", 5);
-            SetTextColor(hdc, C_TEXT_CYAN); sprintf(buf, "%d", ts->nPingSeq); TextOut(hdc, 52, y, buf, strlen(buf));
-            y += 14; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "OK:", 3);
-            SetTextColor(hdc, C_TEXT_OK); sprintf(buf, "%d", ts->nPingOK); TextOut(hdc, 52, y, buf, strlen(buf));
-            y += 14; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "Avg:", 4);
-            SetTextColor(hdc, C_TEXT); sprintf(buf, "%.0fms", ts->dAvgPing); TextOut(hdc, 52, y, buf, strlen(buf));
-            y += 14; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "Min:", 4);
-            SetTextColor(hdc, C_TEXT_OK); sprintf(buf, "%.0fms", ts->dMinPing < 999999 ? ts->dMinPing : 0); TextOut(hdc, 52, y, buf, strlen(buf));
-            y += 14; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "Max:", 4);
-            SetTextColor(hdc, C_QUAL_LOW); sprintf(buf, "%.0fms", ts->dMaxPing); TextOut(hdc, 52, y, buf, strlen(buf));
-        }
-        else if (g_nTool == 5) {
-            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "ASN:", 4);
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Scan:", 5);
+            SetTextColor(hdc, C_TEXT_CYAN); sprintf(buf, "%d/%d", ts->nScanned, ts->nTotal); TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Open:", 5);
+            SetTextColor(hdc, C_TEXT_OK); sprintf(buf, "%d", ts->nOpenPorts); TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Speed:", 6);
+            SetTextColor(hdc, C_TEXT_LIVE); sprintf(buf, "%.0f/s", ts->dSpeed); TextOut(hdc, vx, y, buf, strlen(buf));
+        } else if (g_nTool == 1 || g_nTool == 2) {
+            vx = S(58);
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Sent:", 5);
+            SetTextColor(hdc, C_TEXT_CYAN); sprintf(buf, "%d", ts->nPingSeq); TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "OK:", 3);
+            SetTextColor(hdc, C_TEXT_OK); sprintf(buf, "%d", ts->nPingOK); TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Avg:", 4);
+            SetTextColor(hdc, C_TEXT); sprintf(buf, "%.0fms", ts->dAvgPing); TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Min:", 4);
+            SetTextColor(hdc, C_TEXT_OK); sprintf(buf, "%.0fms", ts->nPingOK > 0 ? ts->dMinPing : 0); TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Max:", 4);
+            SetTextColor(hdc, C_QUAL_LOW); sprintf(buf, "%.0fms", ts->dMaxPing); TextOut(hdc, vx, y, buf, strlen(buf));
+        } else if (g_nTool == 5) {
+            vx = S(58);
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "ASN:", 4);
             SetTextColor(hdc, C_TEXT_CYAN);
-            if (ts->nOpenPorts > 0) { sprintf(buf, "AS%d", ts->nOpenPorts); TextOut(hdc, 52, y, buf, strlen(buf)); }
-            else TextOut(hdc, 52, y, "-", 1);
-            y += 14; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "Up:", 3);
-            SetTextColor(hdc, C_TEXT_OK); sprintf(buf, "%d", ts->nUpstreamOK); TextOut(hdc, 52, y, buf, strlen(buf));
-            y += 14; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "/24s:", 5);
-            SetTextColor(hdc, C_TEXT_LIVE); sprintf(buf, "%d", ts->nUpstreamTotal); TextOut(hdc, 52, y, buf, strlen(buf));
+            if (ts->nOpenPorts > 0) sprintf(buf, "AS%d", ts->nOpenPorts); else strcpy(buf, "-");
+            TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Up:", 3);
+            SetTextColor(hdc, C_TEXT_OK); sprintf(buf, "%d", ts->nUpstreamOK); TextOut(hdc, vx, y, buf, strlen(buf)); y += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "/24s:", 5);
+            SetTextColor(hdc, C_TEXT_LIVE); sprintf(buf, "%d", ts->nUpstreamTotal); TextOut(hdc, vx, y, buf, strlen(buf));
+        } else {
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Ready", 5);
         }
         EndPaint(h, &ps);
         return 0;
@@ -2750,23 +2879,22 @@ LRESULT CALLBACK ActProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-        int cy = DrawPanelFrame(hdc, &rc, "ACTIVE", C_STAT_BG);
-
-        SelectObject(hdc, g_fSmall);
-        int y = cy, cnt = 0;
-        for (int i = 0; i < NUM_TOOLS; i++) {
-            if (g_Tools[i].bRunning) {
-                RECT rd = {10, y + 3, 16, y + 9};
-                HBRUSH hg = CreateSolidBrush(C_TEXT_RUN);
-                FillRect(hdc, &rd, hg);
-                DeleteObject(hg);
-                SetTextColor(hdc, C_TEXT_RUN);
-                TextOut(hdc, 20, y, g_szTools[i], strlen(g_szTools[i]));
-                y += 12;
-                cnt++;
+        int y = DrawCard(hdc, &rc, "Active", "Idle", C_STAT_BG);
+        if (rc.bottom - rc.top > S(38)) {
+            SelectObject(hdc, g_fSmall);
+            int n = 0;
+            for (int i = 0; i < NUM_TOOLS; i++) {
+                if (g_Tools[i].bRunning) {
+                    RECT dr = {S(10), y + S(4) + n * S(16), S(16), y + S(10) + n * S(16)};
+                    HBRUSH db = CreateSolidBrush(C_TEXT_RUN);
+                    FillRect(hdc, &dr, db); DeleteObject(db);
+                    SetTextColor(hdc, C_TEXT_RUN);
+                    TextOut(hdc, S(22), y + n * S(16), g_szTools[i], strlen(g_szTools[i]));
+                    n++;
+                }
             }
+            if (n == 0) { SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Idle", 4); }
         }
-        if (!cnt) { SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "None", 4); }
         EndPaint(h, &ps);
         return 0;
     }
@@ -2779,37 +2907,36 @@ LRESULT CALLBACK GraphProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-        int cy = DrawPanelFrame(hdc, &rc, "GRAPH", C_GRAPH_BG);
+        int chartTop = DrawCard(hdc, &rc, "Graph", "No data", C_GRAPH_BG);
+        if (rc.bottom - rc.top > S(38)) {
+            int chartBot = rc.bottom - S(6);
+            int gh = chartBot - chartTop;
+            int gw = rc.right - S(16);
+            HPEN gp = CreatePen(PS_SOLID, 1, C_GRAPH_GRID);
+            SelectObject(hdc, gp);
+            for (int i = 1; i < 4; i++) {
+                int gy = chartTop + gh * i / 4;
+                MoveToEx(hdc, S(8), gy, NULL); LineTo(hdc, rc.right - S(8), gy);
+            }
+            DeleteObject(gp);
 
-        HPEN hp = CreatePen(PS_SOLID, 1, C_GRAPH_GRID);
-        SelectObject(hdc, hp);
-        int chartTop = cy;
-        int chartBot = rc.bottom - 4;
-        for (int i = 1; i < 4; i++) {
-            int y = chartTop + (chartBot - chartTop) * i / 4;
-            MoveToEx(hdc, 6, y, NULL);
-            LineTo(hdc, rc.right - 6, y);
+            double mx = 1.0;
+            for (int i = 0; i < PING_HISTORY; i++) if (g_dPingHist[i] > mx) mx = g_dPingHist[i];
+            mx *= 1.2;
+
+            HPEN lp = CreatePen(PS_SOLID, 2, T.graphLine);
+            SelectObject(hdc, lp);
+            POINT pts[PING_HISTORY];
+            for (int i = 0; i < PING_HISTORY; i++) {
+                int idx = (g_nPingIdx + i) % PING_HISTORY;
+                pts[i].x = S(8) + (int)((double)i * gw / (PING_HISTORY - 1));
+                pts[i].y = chartBot - (int)(g_dPingHist[idx] * gh / mx);
+                if (pts[i].y < chartTop) pts[i].y = chartTop;
+                if (pts[i].y > chartBot) pts[i].y = chartBot;
+            }
+            Polyline(hdc, pts, PING_HISTORY);
+            DeleteObject(lp);
         }
-        DeleteObject(hp);
-
-        double mx = 1;
-        for (int i = 0; i < PING_HISTORY; i++)
-            if (g_dPingHist[i] > mx) mx = g_dPingHist[i];
-        mx *= 1.2;
-
-        int gw = rc.right - 12, gh = chartBot - chartTop;
-        hp = CreatePen(PS_SOLID, 2, T.graphLine);
-        SelectObject(hdc, hp);
-        POINT pts[PING_HISTORY];
-        for (int i = 0; i < PING_HISTORY; i++) {
-            int idx = (g_nPingIdx + i) % PING_HISTORY;
-            pts[i].x = 6 + (gw * i) / (PING_HISTORY - 1);
-            pts[i].y = chartBot - (int)(g_dPingHist[idx] * gh / mx);
-            if (pts[i].y < chartTop) pts[i].y = chartTop;
-            if (pts[i].y > chartBot) pts[i].y = chartBot;
-        }
-        Polyline(hdc, pts, PING_HISTORY);
-        DeleteObject(hp);
         EndPaint(h, &ps);
         return 0;
     }
@@ -2817,29 +2944,29 @@ LRESULT CALLBACK GraphProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 
 LRESULT CALLBACK SysProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (m == WM_LBUTTONDOWN) { g_bSysInfoRevealed = !g_bSysInfoRevealed; InvalidateRect(h, NULL, FALSE); return 0; }
+    if (m == WM_LBUTTONDOWN) {
+        g_bSysInfoRevealed = !g_bSysInfoRevealed;
+        RECT rc;
+        GetClientRect(g_hWnd, &rc);
+        LayoutControls(rc.right, rc.bottom);
+        InvalidateRect(g_hWnd, NULL, TRUE);
+        return 0;
+    }
     if (m == WM_PAINT) {
         PAINTSTRUCT ps;
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-        int cy = DrawPanelFrame(hdc, &rc,
-            g_bSysInfoRevealed ? "SYSTEM" : "SYSTEM [+]",
-            g_bSysInfoRevealed ? C_STAT_BG : C_HIDDEN_BG);
-
-        if (g_bSysInfoRevealed) {
+        int cy = DrawCard(hdc, &rc, "System", "Show", g_bSysInfoRevealed ? C_STAT_BG : C_HIDDEN_BG);
+        if (g_bSysInfoRevealed && rc.bottom - rc.top > S(38)) {
             SelectObject(hdc, g_fStats);
-            int y = cy;
-            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "IP:", 3);
-            SetTextColor(hdc, C_TEXT_CYAN); TextOut(hdc, 44, y, g_szLocalIP, strlen(g_szLocalIP));
-            y += 13; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "GW:", 3);
-            SetTextColor(hdc, C_TEXT); TextOut(hdc, 44, y, g_szGateway, strlen(g_szGateway));
-            y += 13; SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "DNS:", 4);
-            SetTextColor(hdc, C_TEXT); TextOut(hdc, 44, y, g_szDNS, strlen(g_szDNS));
-        } else {
-            SelectObject(hdc, g_fSmall);
-            SetTextColor(hdc, C_HIDDEN_TEXT);
-            TextOut(hdc, 10, cy + 2, "Click to show", 13);
+            int step = S(18), vx = S(48);
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), cy, "IP:", 3);
+            SetTextColor(hdc, C_TEXT_CYAN); TextOut(hdc, vx, cy, g_szLocalIP, strlen(g_szLocalIP)); cy += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), cy, "GW:", 3);
+            SetTextColor(hdc, C_TEXT); TextOut(hdc, vx, cy, g_szGateway, strlen(g_szGateway)); cy += step;
+            SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), cy, "DNS:", 4);
+            SetTextColor(hdc, C_TEXT); TextOut(hdc, vx, cy, g_szDNS, strlen(g_szDNS));
         }
         EndPaint(h, &ps);
         return 0;
@@ -2853,25 +2980,24 @@ LRESULT CALLBACK QualProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-        int cy = DrawPanelFrame(hdc, &rc, "QUAL", C_STAT_BG);
-
-        ToolState* ts = &g_Tools[g_nTool];
-        if ((g_nTool == 1 || g_nTool == 2) && ts->nPingSeq > 0) {
-            double loss = (1.0 - (double)ts->nPingOK / ts->nPingSeq) * 100;
-            int q = 100 - (int)loss - (int)(ts->dAvgPing / 5);
-            if (q < 0) q = 0;
-            if (q > 100) q = 100;
-            SelectObject(hdc, g_fLarge);
-            SetTextColor(hdc, q > 70 ? C_QUAL_HIGH : q > 40 ? C_QUAL_MED : C_QUAL_LOW);
-            char buf[16];
-            sprintf(buf, "%d%%", q);
-            RECT tr = {0, cy, rc.right, rc.bottom - 4};
-            DrawText(hdc, buf, -1, &tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        } else {
-            SelectObject(hdc, g_fSmall);
-            SetTextColor(hdc, C_TEXT_DIM);
-            RECT tr = {0, cy, rc.right, rc.bottom - 4};
-            DrawText(hdc, "--", -1, &tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        int cy = DrawCard(hdc, &rc, "Quality", "--", C_STAT_BG);
+        if (rc.bottom - rc.top > S(38)) {
+            ToolState* ts = &g_Tools[g_nTool];
+            RECT vr = {rc.left, cy, rc.right, rc.bottom - S(4)};
+            if ((g_nTool == 1 || g_nTool == 2) && ts->nPingSeq > 0) {
+                double loss = (1.0 - (double)ts->nPingOK / ts->nPingSeq) * 100;
+                int q = 100 - (int)loss - (int)(ts->dAvgPing / 5);
+                if (q < 0) q = 0;
+                if (q > 100) q = 100;
+                char buf[16]; sprintf(buf, "%d%%", q);
+                SelectObject(hdc, g_fLarge);
+                SetTextColor(hdc, q > 70 ? C_QUAL_HIGH : (q > 40 ? C_QUAL_MED : C_QUAL_LOW));
+                DrawText(hdc, buf, -1, &vr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            } else {
+                SelectObject(hdc, g_fSmall);
+                SetTextColor(hdc, C_TEXT_DIM);
+                DrawText(hdc, "--", -1, &vr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            }
         }
         EndPaint(h, &ps);
         return 0;
@@ -2885,25 +3011,25 @@ LRESULT CALLBACK JitterProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-        int cy = DrawPanelFrame(hdc, &rc, "JITTER", C_STAT_BG);
-
-        ToolState* ts = &g_Tools[g_nTool];
-        if ((g_nTool == 1 || g_nTool == 2) && ts->nPingSeq > 0) {
-            SelectObject(hdc, g_fLarge);
-            SetTextColor(hdc, ts->dJitter < 10 ? C_QUAL_HIGH : ts->dJitter < 30 ? C_QUAL_MED : C_QUAL_LOW);
-            char buf[16];
-            sprintf(buf, "%.0f", ts->dJitter);
-            RECT tr = {0, cy, rc.right, cy + 22};
-            DrawText(hdc, buf, -1, &tr, DT_CENTER);
-            SelectObject(hdc, g_fTiny);
-            SetTextColor(hdc, C_TEXT_DIM);
-            tr.top = cy + 22; tr.bottom = rc.bottom - 4;
-            DrawText(hdc, "ms", -1, &tr, DT_CENTER);
-        } else {
-            SelectObject(hdc, g_fSmall);
-            SetTextColor(hdc, C_TEXT_DIM);
-            RECT tr = {0, cy, rc.right, rc.bottom - 4};
-            DrawText(hdc, "--", -1, &tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        int cy = DrawCard(hdc, &rc, "Jitter", "--", C_STAT_BG);
+        if (rc.bottom - rc.top > S(38)) {
+            ToolState* ts = &g_Tools[g_nTool];
+            RECT vr = {rc.left, cy, rc.right, rc.bottom - S(4)};
+            if ((g_nTool == 1 || g_nTool == 2) && ts->nPingSeq > 0) {
+                char buf[16]; sprintf(buf, "%.0f", ts->dJitter);
+                SelectObject(hdc, g_fLarge);
+                SetTextColor(hdc, ts->dJitter < 10 ? C_QUAL_HIGH : (ts->dJitter < 30 ? C_QUAL_MED : C_QUAL_LOW));
+                RECT nr = {rc.left, cy, rc.right, rc.bottom - S(16)};
+                DrawText(hdc, buf, -1, &nr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                SelectObject(hdc, g_fSmall);
+                SetTextColor(hdc, C_TEXT_DIM);
+                RECT mr = {rc.left, rc.bottom - S(18), rc.right, rc.bottom - S(2)};
+                DrawText(hdc, "ms", -1, &mr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            } else {
+                SelectObject(hdc, g_fSmall);
+                SetTextColor(hdc, C_TEXT_DIM);
+                DrawText(hdc, "--", -1, &vr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            }
         }
         EndPaint(h, &ps);
         return 0;
@@ -2917,20 +3043,20 @@ LRESULT CALLBACK HistProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         HDC hdc = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
-        int cy = DrawPanelFrame(hdc, &rc, "HISTORY", C_STAT_BG);
-
-        SelectObject(hdc, g_fTiny);
-        int y = cy;
-        for (int i = 0; i < g_nHistoryCount && i < 5; i++) {
-            SetTextColor(hdc, C_TEXT_DIM);
-            TextOut(hdc, 10, y, g_History[i].time, strlen(g_History[i].time));
-            SetTextColor(hdc, C_TEXT_CYAN);
-            char buf[20];
-            snprintf(buf, 14, "%.12s", g_History[i].target);
-            TextOut(hdc, 60, y, buf, strlen(buf));
-            y += 12;
+        int y = DrawCard(hdc, &rc, "History", "Empty", C_STAT_BG);
+        if (rc.bottom - rc.top > S(38)) {
+            SelectObject(hdc, g_fSmall);
+            for (int i = 0; i < g_nHistoryCount && y + S(16) < rc.bottom; i++) {
+                SetTextColor(hdc, C_TEXT_DIM);
+                TextOut(hdc, S(10), y, g_History[i].time, strlen(g_History[i].time));
+                SetTextColor(hdc, C_TEXT_CYAN);
+                char buf[24];
+                snprintf(buf, sizeof(buf), "%.16s", g_History[i].target);
+                TextOut(hdc, S(68), y, buf, strlen(buf));
+                y += S(17);
+            }
+            if (!g_nHistoryCount) { SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, S(10), y, "Empty", 5); }
         }
-        if (!g_nHistoryCount) { SetTextColor(hdc, C_TEXT_DIM); TextOut(hdc, 10, y, "None", 4); }
         EndPaint(h, &ps);
         return 0;
     }
@@ -2965,15 +3091,16 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         wc.lpfnWndProc = JitterProc; wc.lpszClassName = "Jit";  RegisterClass(&wc);
         wc.lpfnWndProc = HistProc;  wc.lpszClassName = "Hist";  RegisterClass(&wc);
 
-        g_fUI    = CreateFont(15, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
-        g_fMono  = CreateFont(13, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, "Consolas");
-        g_fTitle = CreateFont(28, 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
-        g_fTool  = CreateFont(10, 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
-        g_fSmall = CreateFont(11, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
-        g_fTiny  = CreateFont(10, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
-        g_fBig   = CreateFont(14, 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Consolas");
-        g_fStats = CreateFont(11, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Consolas");
-        g_fLarge = CreateFont(18, 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Consolas");
+        g_hLogoIcon = (HICON)LoadImage(hi, MAKEINTRESOURCE(101), IMAGE_ICON, S(28), S(28), 0);
+        g_fUI    = CreateFont(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fMono  = CreateFont(-S(13), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, FIXED_PITCH, "Consolas");
+        g_fTitle = CreateFont(-S(15), 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fTool  = CreateFont(-S(12), 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fSmall = CreateFont(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fTiny  = CreateFont(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fBig   = CreateFont(-S(14), 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
+        g_fStats = CreateFont(-S(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Consolas");
+        g_fLarge = CreateFont(-S(16), 0, 0, 0, FW_BOLD,   0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Consolas");
 
         g_brBg     = CreateSolidBrush(C_BG);
         g_brPanel  = CreateSolidBrush(C_PANEL);
@@ -3009,12 +3136,12 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         SendMessage(g_hInputPort, WM_SETFONT, (WPARAM)g_fUI, TRUE);
         SendMessage(g_hInputPort2, WM_SETFONT, (WPARAM)g_fUI, TRUE);
 
-        g_hBtnRun      = CreateWindow("BUTTON", "RUN",      WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 80, 40, h, (HMENU)ID_BTN_RUN, hi, NULL);
-        g_hBtnStop     = CreateWindow("BUTTON", "STOP",     WS_CHILD | WS_VISIBLE | BS_OWNERDRAW | WS_DISABLED, 0, 0, 80, 40, h, (HMENU)ID_BTN_STOP, hi, NULL);
-        g_hBtnClear    = CreateWindow("BUTTON", "CLEAR",    WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 65, 40, h, (HMENU)ID_BTN_CLEAR, hi, NULL);
-        g_hBtnExport   = CreateWindow("BUTTON", "EXPORT",   WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 65, 40, h, (HMENU)ID_BTN_EXPORT, hi, NULL);
-        g_hBtnPreset   = CreateWindow("BUTTON", "PRESETS",  WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 65, 40, h, (HMENU)ID_BTN_PRESET, hi, NULL);
-        g_hBtnSettings = CreateWindow("BUTTON", "SETTINGS", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 75, 40, h, (HMENU)ID_BTN_SETTINGS, hi, NULL);
+        g_hBtnRun      = CreateWindow("BUTTON", "Run",      WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 84, 32, h, (HMENU)ID_BTN_RUN, hi, NULL);
+        g_hBtnStop     = CreateWindow("BUTTON", "Stop",     WS_CHILD | WS_VISIBLE | BS_OWNERDRAW | WS_DISABLED, 0, 0, 84, 32, h, (HMENU)ID_BTN_STOP, hi, NULL);
+        g_hBtnClear    = CreateWindow("BUTTON", "Clear",    WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 88, 32, h, (HMENU)ID_BTN_CLEAR, hi, NULL);
+        g_hBtnExport   = CreateWindow("BUTTON", "Export",   WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 88, 32, h, (HMENU)ID_BTN_EXPORT, hi, NULL);
+        g_hBtnPreset   = CreateWindow("BUTTON", "Presets",  WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 88, 32, h, (HMENU)ID_BTN_PRESET, hi, NULL);
+        g_hBtnSettings = CreateWindow("BUTTON", "Settings", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, 0, 0, 96, 32, h, (HMENU)ID_BTN_SETTINGS, hi, NULL);
         g_hProgress    = CreateWindow("Prog", "", WS_CHILD | WS_VISIBLE, 0, 0, 200, 30, h, (HMENU)ID_PROGRESS, hi, NULL);
 
         g_hOutput = CreateWindowEx(0, "RICHEDIT50W", "",
@@ -3101,187 +3228,71 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             }
         }
 
-        if (id >= ID_TOOL_BASE && id < ID_TOOL_BASE + NUM_TOOLS) {
-            g_nTool = id - ID_TOOL_BASE;
-            UpdateLabels();
-            UpdateAll();
-            UpdateUI(g_nTool);
-        }
-        else if (id == ID_BTN_RUN)      StartTool();
-        else if (id == ID_BTN_STOP)     g_Tools[g_nTool].bStop = TRUE;
-        else if (id == ID_BTN_CLEAR)    Tool_Clear(g_nTool);
-        else if (id == ID_BTN_EXPORT)   ExportResults();
-        else if (id == ID_BTN_PRESET)   ShowPresetMenu();
-        else if (id == ID_BTN_SETTINGS) ShowSettingsDialog();
-        return 0;
-    }
-    case WM_CTLCOLOREDIT: {
-        HDC hdc = (HDC)w;
-        HWND hc = (HWND)l;
-        (void)hc;
-        SetTextColor(hdc, C_TEXT);
-        SetBkColor(hdc, C_INPUT);
-        return (LRESULT)g_brInput;
-    }
-    case WM_CTLCOLORSTATIC: {
-        HDC hdc = (HDC)w;
-        HWND hc = (HWND)l;
-        SetBkMode(hdc, TRANSPARENT);
-        if (hc == g_hLblHost || hc == g_hLblPort || hc == g_hLblPort2) {
-            SetTextColor(hdc, T.accentLt);
-        } else {
-            SetTextColor(hdc, C_TEXT);
-        }
-        return (LRESULT)g_brPanel;
-    }
-    case WM_CTLCOLORSCROLLBAR:
-        return (LRESULT)g_brScroll;
-    case WM_ERASEBKGND: {
-        HDC hdc = (HDC)w;
-        RECT rc;
-        GetClientRect(h, &rc);
-        FillRect(hdc, &rc, g_brBg);
-
-        RECT rp = {10, 4, rc.right - 10, rc.bottom - 10};
-        FillRect(hdc, &rp, g_brPanel);
-
-        /* 2px clearance, at 1px the edit's own paint wiped the ring edges */
-        HWND edits[3] = { g_hInputHost, g_hInputPort, g_hInputPort2 };
-        COLORREF subtleFrame = RGB(38, 28, 48);
-        for (int k = 0; k < 3; k++) {
-            if (!edits[k] || !IsWindowVisible(edits[k])) continue;
-            RECT er; GetWindowRect(edits[k], &er);
-            MapWindowPoints(NULL, h, (POINT*)&er, 2);
-            InflateRect(&er, 2, 2);
-            COLORREF frameC = (edits[k] == g_hFocusedEdit)
-                              ? T.accentLt
-                              : subtleFrame;
-            HPEN fp = CreatePen(PS_SOLID, 1, frameC);
-            HGDIOBJ op = SelectObject(hdc, fp);
-            HGDIOBJ ob = SelectObject(hdc, GetStockObject(NULL_BRUSH));
-            Rectangle(hdc, er.left, er.top, er.right, er.bottom);
-            SelectObject(hdc, op);
-            SelectObject(hdc, ob);
-            DeleteObject(fp);
-        }
-        return 1;
-    }
-    case WM_DRAWITEM: {
-        LPDRAWITEMSTRUCT ds = (LPDRAWITEMSTRUCT)l;
-        int id = ds->CtlID;
-        HDC hdc = ds->hDC;
-        RECT rc = ds->rcItem;
-        BOOL dis = ds->itemState & ODS_DISABLED;
-
-        if (id >= ID_TOOL_BASE && id < ID_TOOL_BASE + NUM_TOOLS) {
+                DRAWITEMSTRUCT* _dis = (DRAWITEMSTRUCT*)l;
+        HDC hdc = _dis->hDC;
+        RECT rc = _dis->rcItem;
+        BOOL dis = (_dis->itemState & ODS_DISABLED) != 0;
+if (id >= ID_TOOL_BASE && id < ID_TOOL_BASE + NUM_TOOLS) {
             int idx = id - ID_TOOL_BASE;
             BOOL sel = (idx == g_nTool), run = g_Tools[idx].bRunning;
 
-            COLORREF bgc = sel ? T.btnSel : C_PANEL;
-            HBRUSH hb = CreateSolidBrush(bgc);
-            FillRect(hdc, &rc, hb); DeleteObject(hb);
+            FillRect(hdc, &rc, g_brBg);
+            COLORREF bgc = sel ? T.btnSel : C_STAT_BG;
+            FillRoundRect(hdc, &rc, S(6), bgc, sel ? T.accentLt : C_STAT_BD);
 
             if (sel || run) {
-                RECT rt = {rc.left, rc.bottom - 2, rc.right, rc.bottom};
+                RECT rt = {rc.left + S(8), rc.bottom - S(3), rc.right - S(8), rc.bottom - 1};
                 HBRUSH ub = CreateSolidBrush(run ? C_TEXT_RUN : T.accentLt);
                 FillRect(hdc, &rt, ub); DeleteObject(ub);
             }
 
-            int textShift = 0;
+            COLORREF fg = run ? C_TEXT_RUN : (sel ? C_TEXT : C_TEXT_DIM);
             if (run) {
                 DWORD tick = GetTickCount() % 1200;
                 double pt = (sin((double)tick / 1200.0 * 6.2831853) + 1.0) * 0.5;
                 COLORREF dotC = GlowLerp(RGB(28, 90, 40), C_TEXT_RUN, pt);
                 int cy = (rc.top + rc.bottom) / 2;
-                COLORREF halo = RGB(
-                    (GetRValue(dotC) + GetRValue(bgc) * 2) / 3,
-                    (GetGValue(dotC) + GetGValue(bgc) * 2) / 3,
-                    (GetBValue(dotC) + GetBValue(bgc) * 2) / 3);
-                HBRUSH hBr = CreateSolidBrush(halo);
-                SelectObject(hdc, GetStockObject(NULL_PEN));
-                SelectObject(hdc, hBr);
-                Ellipse(hdc, rc.left + 6, cy - 6, rc.left + 18, cy + 6);
-                DeleteObject(hBr);
                 HBRUSH dBr = CreateSolidBrush(dotC);
+                SelectObject(hdc, GetStockObject(NULL_PEN));
                 SelectObject(hdc, dBr);
-                Ellipse(hdc, rc.left + 8, cy - 4, rc.left + 16, cy + 4);
+                Ellipse(hdc, rc.left + S(10), cy - S(4), rc.left + S(18), cy + S(4));
                 DeleteObject(dBr);
-                textShift = 8;
+            } else {
+                DrawBtnIcon(hdc, id, rc.left + S(10), (rc.top + rc.bottom - S(12)) / 2, fg);
             }
 
-            SetTextColor(hdc, run ? C_TEXT_RUN : (sel ? C_TEXT : C_TEXT_DIM));
+            SetTextColor(hdc, fg);
             SetBkMode(hdc, TRANSPARENT);
             SelectObject(hdc, g_fTool);
-            RECT rtx = rc;
-            rtx.left += textShift;
+            RECT rtx = {rc.left + S(26), rc.top, rc.right - S(4), rc.bottom};
             DrawText(hdc, g_szTools[idx], -1, &rtx, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             return TRUE;
         }
-        if (id == ID_BTN_RUN) {
-            COLORREF top = dis ? RGB(28, 62, 38)  : C_BTN_RUN_LT;
-            COLORREF bot = dis ? RGB(14, 36, 22)  : C_BTN_RUN;
-            DrawGrad(hdc, &rc, top, bot, TRUE);
-            if (!dis) {
-                COLORREF hi = RGB(
-                    (GetRValue(top) + 40 > 255) ? 255 : GetRValue(top) + 40,
-                    (GetGValue(top) + 40 > 255) ? 255 : GetGValue(top) + 40,
-                    (GetBValue(top) + 40 > 255) ? 255 : GetBValue(top) + 40);
-                HPEN hl = CreatePen(PS_SOLID, 1, hi);
-                SelectObject(hdc, hl);
-                MoveToEx(hdc, rc.left, rc.top, NULL);
-                LineTo(hdc, rc.right, rc.top);
-                DeleteObject(hl);
-            }
-            SetTextColor(hdc, dis ? C_TEXT_DIM : C_TEXT);
+        if (id == ID_BTN_RUN || id == ID_BTN_STOP) {
+            FillRect(hdc, &rc, g_brPanel);
+            COLORREF bgc = (id == ID_BTN_RUN) ? (dis ? RGB(22, 48, 32) : C_BTN_RUN) : (dis ? RGB(48, 24, 28) : C_BTN_STOP);
+            COLORREF bdc = (id == ID_BTN_RUN) ? (dis ? C_STAT_BD : C_BTN_RUN_LT) : (dis ? C_STAT_BD : RGB(200, 68, 78));
+            FillRoundRect(hdc, &rc, S(6), bgc, bdc);
+            COLORREF fg = dis ? C_TEXT_DIM : C_TEXT;
+            DrawBtnIcon(hdc, id, rc.left + S(12), (rc.top + rc.bottom - S(12)) / 2, fg);
+            SetTextColor(hdc, fg);
             SetBkMode(hdc, TRANSPARENT);
-            SelectObject(hdc, g_fUI);
-            DrawText(hdc, "RUN", -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-            return TRUE;
-        }
-        if (id == ID_BTN_STOP) {
-            COLORREF top = dis ? RGB(58, 30, 30)  : RGB(175, 55, 55);
-            COLORREF bot = dis ? RGB(34, 18, 18)  : C_BTN_STOP;
-            DrawGrad(hdc, &rc, top, bot, TRUE);
-            if (!dis) {
-                COLORREF hi = RGB(
-                    (GetRValue(top) + 40 > 255) ? 255 : GetRValue(top) + 40,
-                    GetGValue(top) + 20,
-                    GetBValue(top) + 20);
-                HPEN hl = CreatePen(PS_SOLID, 1, hi);
-                SelectObject(hdc, hl);
-                MoveToEx(hdc, rc.left, rc.top, NULL);
-                LineTo(hdc, rc.right, rc.top);
-                DeleteObject(hl);
-            }
-            SetTextColor(hdc, dis ? C_TEXT_DIM : C_TEXT);
-            SetBkMode(hdc, TRANSPARENT);
-            SelectObject(hdc, g_fUI);
-            DrawText(hdc, "STOP", -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            SelectObject(hdc, g_fTool);
+            RECT rtx = {rc.left + S(26), rc.top, rc.right - S(4), rc.bottom};
+            DrawText(hdc, id == ID_BTN_RUN ? "Run" : "Stop", -1, &rtx, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             return TRUE;
         }
         if (id == ID_BTN_CLEAR || id == ID_BTN_EXPORT || id == ID_BTN_PRESET || id == ID_BTN_SETTINGS) {
-            HBRUSH hb = CreateSolidBrush(C_BTN_NORM);
-            FillRect(hdc, &rc, hb); DeleteObject(hb);
-            COLORREF hi = RGB(
-                GetRValue(C_BTN_NORM) + 22,
-                GetGValue(C_BTN_NORM) + 14,
-                GetBValue(C_BTN_NORM) + 18);
-            HPEN hl = CreatePen(PS_SOLID, 1, hi);
-            SelectObject(hdc, hl);
-            MoveToEx(hdc, rc.left, rc.top, NULL);
-            LineTo(hdc, rc.right, rc.top);
-            DeleteObject(hl);
-            HPEN hp = CreatePen(PS_SOLID, 1, C_STAT_BD);
-            SelectObject(hdc, hp);
-            SelectObject(hdc, GetStockObject(NULL_BRUSH));
-            Rectangle(hdc, 0, 0, rc.right, rc.bottom);
-            DeleteObject(hp);
+            FillRect(hdc, &rc, g_brPanel);
+            FillRoundRect(hdc, &rc, S(6), C_BTN_NORM, C_STAT_BD);
+            DrawBtnIcon(hdc, id, rc.left + S(10), (rc.top + rc.bottom - S(12)) / 2, T.accentLt);
             SetTextColor(hdc, C_TEXT);
             SetBkMode(hdc, TRANSPARENT);
             SelectObject(hdc, g_fSmall);
-            const char* txt = id == ID_BTN_CLEAR ? "CLEAR" : id == ID_BTN_EXPORT ? "EXPORT" :
-                              id == ID_BTN_PRESET ? "PRESETS" : "SETTINGS";
-            DrawText(hdc, txt, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            const char* txt = id == ID_BTN_CLEAR ? "Clear" : id == ID_BTN_EXPORT ? "Export" :
+                              id == ID_BTN_PRESET ? "Presets" : "Settings";
+            RECT rtx = {rc.left + S(24), rc.top, rc.right - S(4), rc.bottom};
+            DrawText(hdc, txt, -1, &rtx, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             return TRUE;
         }
         return 0;

@@ -39,7 +39,7 @@ typedef struct {
     gboolean bToolVisible[NUM_TOOLS];
 } Settings;
 
-static const Settings g_Defaults = {0, 500, 1000, 15, TRUE, TRUE, FALSE, {TRUE, TRUE, TRUE, TRUE, TRUE, TRUE}};
+static const Settings g_Defaults = {3, 500, 1000, 15, TRUE, TRUE, FALSE, {TRUE, TRUE, TRUE, TRUE, TRUE, TRUE}};
 static Settings g_Settings;
 
 typedef struct {
@@ -51,37 +51,37 @@ static WinState g_WinState;
 
 typedef struct { int accent, accentLt, btnSel, progFg, progGlow, graphLine, liveBg, titleBar; } Theme;
 static const Theme g_Themes[NUM_THEMES] = {
-    {RGB(150,28,42), RGB(210,55,75), RGB(105,25,40), RGB(155,38,58), RGB(215,58,78), RGB(195,55,75), RGB(28,8,15), RGB(60,12,20)},
-    {RGB(28,80,150), RGB(55,120,210), RGB(25,60,105), RGB(38,90,155), RGB(58,120,215), RGB(55,120,195), RGB(8,15,28), RGB(12,25,55)},
-    {RGB(28,130,60), RGB(55,180,85), RGB(25,90,45), RGB(38,130,68), RGB(58,180,98), RGB(55,160,85), RGB(8,22,12), RGB(12,45,20)},
-    {RGB(100,40,150), RGB(140,70,200), RGB(75,35,105), RGB(110,50,155), RGB(150,80,205), RGB(130,70,180), RGB(18,8,25), RGB(40,15,55)},
-    {RGB(180,80,20), RGB(220,120,40), RGB(130,60,20), RGB(180,90,30), RGB(220,130,50), RGB(200,100,40), RGB(25,12,6), RGB(60,25,10)},
-    {RGB(20,130,150), RGB(40,180,200), RGB(18,100,115), RGB(30,140,160), RGB(50,190,210), RGB(40,170,190), RGB(6,20,24), RGB(10,45,55)}
+    {RGB(150,28,42), RGB(210,55,75), RGB(105,25,40), RGB(155,38,58), RGB(215,58,78), RGB(195,55,75), RGB(28,10,18), RGB(44,12,20)},
+    {RGB(28,80,150), RGB(55,120,210), RGB(25,60,105), RGB(38,90,155), RGB(58,120,215), RGB(55,120,195), RGB(10,16,30), RGB(14,24,48)},
+    {RGB(28,130,60), RGB(55,180,85), RGB(25,90,45), RGB(38,130,68), RGB(58,180,98), RGB(55,160,85), RGB(10,24,16), RGB(14,38,22)},
+    {RGB(138,43,226), RGB(168,85,247), RGB(76,36,126), RGB(138,43,226), RGB(168,85,247), RGB(168,85,247), RGB(24,15,38), RGB(24,14,38)},
+    {RGB(180,80,20), RGB(220,120,40), RGB(130,60,20), RGB(180,90,30), RGB(220,130,50), RGB(200,100,40), RGB(28,14,8), RGB(46,20,10)},
+    {RGB(20,130,150), RGB(40,180,200), RGB(18,100,115), RGB(30,140,160), RGB(50,190,210), RGB(40,170,190), RGB(8,22,28), RGB(12,38,46)}
 };
 #define T g_Themes[g_Settings.nTheme]
 
-#define C_BG            RGB(8,6,10)
-#define C_PANEL         RGB(18,14,22)
-#define C_BTN_RUN       RGB(22,90,48)
-#define C_BTN_RUN_LT    RGB(38,145,72)
-#define C_BTN_STOP      RGB(125,28,28)
-#define C_BTN_NORM      RGB(48,18,28)
-#define C_TEXT          RGB(248,244,252)
-#define C_TEXT_DIM      RGB(105,95,115)
+#define C_BG            RGB(13,9,20)
+#define C_PANEL         RGB(22,16,32)
+#define C_BTN_RUN       RGB(22,128,72)
+#define C_BTN_RUN_LT    RGB(34,168,96)
+#define C_BTN_STOP      RGB(156,36,48)
+#define C_BTN_NORM      RGB(34,25,50)
+#define C_TEXT          RGB(244,240,250)
+#define C_TEXT_DIM      RGB(142,132,160)
 #define C_TEXT_LIVE     RGB(255,215,75)
 #define C_TEXT_RUN      RGB(95,255,125)
-#define C_TEXT_CYAN     RGB(75,215,255)
-#define C_TEXT_OK       RGB(75,225,115)
-#define C_PROG_BG       RGB(25,18,30)
-#define C_STAT_BG       RGB(22,16,28)
-#define C_STAT_BD       RGB(70,30,45)
-#define C_GRAPH_BG      RGB(12,8,16)
-#define C_GRAPH_GRID    RGB(38,28,42)
-#define C_QUAL_LOW      RGB(215,55,55)
-#define C_QUAL_MED      RGB(215,175,55)
-#define C_QUAL_HIGH     RGB(55,215,95)
-#define C_HIDDEN_BG     RGB(15,10,18)
-#define C_HIDDEN_TEXT   RGB(80,60,90)
+#define C_TEXT_CYAN     RGB(96,216,255)
+#define C_TEXT_OK       RGB(80,224,132)
+#define C_PROG_BG       RGB(28,20,42)
+#define C_STAT_BG       RGB(27,20,40)
+#define C_STAT_BD       RGB(54,40,76)
+#define C_GRAPH_BG      RGB(16,11,24)
+#define C_GRAPH_GRID    RGB(42,31,60)
+#define C_QUAL_LOW      RGB(225,75,85)
+#define C_QUAL_MED      RGB(230,185,65)
+#define C_QUAL_HIGH     RGB(72,220,120)
+#define C_HIDDEN_BG     RGB(20,14,30)
+#define C_HIDDEN_TEXT   RGB(122,110,142)
 
 /* colour codes inside the output text */
 #define CC "\x01" "C"
@@ -127,7 +127,9 @@ static int g_nTool;
 static char g_szLocalIP[64] = "???", g_szGateway[64] = "???", g_szDNS[64] = "???";
 static gboolean g_bSysInfoRevealed;
 
-static const char *g_szTools[] = {"PORT SCAN", "TCP PING", "ICMP PING", "DNS", "ISP/GEO", "UPSTREAM"};
+static const char *g_szTools[] = {"Port Scan", "TCP Ping", "ICMP Ping", "DNS", "ISP / Geo", "Upstream"};
+static GdkPixbuf *g_Logo;
+static GdkRectangle g_CtrlCard, g_OutCard;
 static const char *g_szThemes[] = {"Red", "Blue", "Green", "Purple", "Orange", "Cyan"};
 static const struct { const char *name; int start, end; } g_Presets[] = {
     {"Common", 1, 1024}, {"Web", 80, 8443}, {"DB", 3306, 5432}, {"Full", 1, 65535}, {"Top100", 1, 100}, {"SSH", 20, 22}
@@ -981,7 +983,7 @@ static void LoadSettings(void) {
 
 enum { F_UI, F_TOOL, F_SMALL, F_TINY, F_BIG, F_STATS, F_LARGE };
 static const struct { const char *family; int px; gboolean bold; } g_Fonts[] = {
-    {SANS, 13}, {SANS, 9, TRUE}, {SANS, 10}, {SANS, 9}, {MONO, 13, TRUE}, {MONO, 11}, {MONO, 17, TRUE}
+    {SANS, 13, FALSE}, {SANS, 12, TRUE}, {SANS, 12, FALSE}, {SANS, 12, FALSE}, {SANS, 14, TRUE}, {MONO, 12, FALSE}, {MONO, 16, TRUE}
 };
 
 static void SetColor(cairo_t *cr, int c) {
@@ -1064,27 +1066,138 @@ static void GetSize(GtkWidget *w, int *cx, int *cy) {
     *cy = gtk_widget_get_allocated_height(w);
 }
 
-static int DrawPanelFrame(cairo_t *cr, GtkWidget *w, const char *title, int fill) {
+static void RoundPath(cairo_t *cr, double x, double y, double w, double h, double r) {
+    if (r > w / 2) r = w / 2;
+    if (r > h / 2) r = h / 2;
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x + w - r, y + r, r, -G_PI / 2, 0);
+    cairo_arc(cr, x + w - r, y + h - r, r, 0, G_PI / 2);
+    cairo_arc(cr, x + r, y + h - r, r, G_PI / 2, G_PI);
+    cairo_arc(cr, x + r, y + r, r, G_PI, 3 * G_PI / 2);
+    cairo_close_path(cr);
+}
+
+static void FillRound(cairo_t *cr, double x, double y, double w, double h, double r, int c) {
+    SetColor(cr, c);
+    RoundPath(cr, x, y, w, h, r);
+    cairo_fill(cr);
+}
+
+static void FrameRound(cairo_t *cr, double x, double y, double w, double h, double r, int c) {
+    SetColor(cr, c);
+    cairo_set_line_width(cr, 1);
+    RoundPath(cr, x + 0.5, y + 0.5, w - 1, h - 1, r);
+    cairo_stroke(cr);
+}
+
+static void DrawIcon(cairo_t *cr, int id, double x, double y, int color) {
+    SetColor(cr, color);
+    cairo_set_line_width(cr, 1.5);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+    if (id == SCAN) {
+        cairo_arc(cr, x + 6.5, y + 6.5, 5.2, 0, 2 * G_PI);
+        cairo_stroke(cr);
+        cairo_arc(cr, x + 6.5, y + 6.5, 2.2, 0, 2 * G_PI);
+        cairo_stroke(cr);
+        cairo_move_to(cr, x + 6.5, y + 6.5);
+        cairo_line_to(cr, x + 10.5, y + 3.0);
+        cairo_stroke(cr);
+    } else if (id == TCP) {
+        cairo_move_to(cr, x + 7.5, y + 1);
+        cairo_line_to(cr, x + 3, y + 7);
+        cairo_line_to(cr, x + 6.5, y + 7);
+        cairo_line_to(cr, x + 5.5, y + 12);
+        cairo_line_to(cr, x + 10.5, y + 6);
+        cairo_line_to(cr, x + 7, y + 6);
+        cairo_close_path(cr);
+        cairo_fill(cr);
+    } else if (id == ICMP) {
+        cairo_move_to(cr, x + 1, y + 7);
+        cairo_line_to(cr, x + 3.5, y + 7);
+        cairo_line_to(cr, x + 5, y + 2.5);
+        cairo_line_to(cr, x + 8, y + 11);
+        cairo_line_to(cr, x + 9.5, y + 7);
+        cairo_line_to(cr, x + 12, y + 7);
+        cairo_stroke(cr);
+    } else if (id == DNS) {
+        cairo_arc(cr, x + 6.5, y + 6.5, 5.2, 0, 2 * G_PI);
+        cairo_stroke(cr);
+        cairo_move_to(cr, x + 1.5, y + 6.5); cairo_line_to(cr, x + 11.5, y + 6.5);
+        cairo_move_to(cr, x + 6.5, y + 1.5); cairo_line_to(cr, x + 6.5, y + 11.5);
+        cairo_stroke(cr);
+    } else if (id == ISP) {
+        cairo_arc(cr, x + 6.5, y + 5, 3.5, 0, 2 * G_PI);
+        cairo_stroke(cr);
+        cairo_move_to(cr, x + 3.5, y + 7);
+        cairo_line_to(cr, x + 6.5, y + 12);
+        cairo_line_to(cr, x + 9.5, y + 7);
+        cairo_stroke(cr);
+    } else if (id == UPSTREAM) {
+        cairo_move_to(cr, x + 6.5, y + 3); cairo_line_to(cr, x + 3, y + 10);
+        cairo_move_to(cr, x + 6.5, y + 3); cairo_line_to(cr, x + 10, y + 10);
+        cairo_stroke(cr);
+        cairo_arc(cr, x + 6.5, y + 2.8, 1.8, 0, 2 * G_PI); cairo_fill(cr);
+        cairo_arc(cr, x + 3, y + 10, 1.8, 0, 2 * G_PI); cairo_fill(cr);
+        cairo_arc(cr, x + 10, y + 10, 1.8, 0, 2 * G_PI); cairo_fill(cr);
+    } else if (id == BTN_RUN) {
+        cairo_move_to(cr, x + 3, y + 2);
+        cairo_line_to(cr, x + 11, y + 6.5);
+        cairo_line_to(cr, x + 3, y + 11);
+        cairo_close_path(cr);
+        cairo_fill(cr);
+    } else if (id == BTN_STOP) {
+        cairo_rectangle(cr, x + 2.5, y + 2.5, 8, 8);
+        cairo_fill(cr);
+    } else if (id == BTN_CLEAR) {
+        cairo_move_to(cr, x + 3, y + 3); cairo_line_to(cr, x + 10, y + 10);
+        cairo_move_to(cr, x + 10, y + 3); cairo_line_to(cr, x + 3, y + 10);
+        cairo_stroke(cr);
+    } else if (id == BTN_EXPORT) {
+        cairo_move_to(cr, x + 6.5, y + 2); cairo_line_to(cr, x + 6.5, y + 8.5);
+        cairo_move_to(cr, x + 3.5, y + 6); cairo_line_to(cr, x + 6.5, y + 9); cairo_line_to(cr, x + 9.5, y + 6);
+        cairo_move_to(cr, x + 2, y + 11); cairo_line_to(cr, x + 11, y + 11);
+        cairo_stroke(cr);
+    } else if (id == BTN_PRESET) {
+        cairo_move_to(cr, x + 2, y + 3.5); cairo_line_to(cr, x + 11, y + 3.5);
+        cairo_move_to(cr, x + 2, y + 6.5); cairo_line_to(cr, x + 11, y + 6.5);
+        cairo_move_to(cr, x + 2, y + 9.5); cairo_line_to(cr, x + 11, y + 9.5);
+        cairo_stroke(cr);
+    } else if (id == BTN_SETTINGS) {
+        cairo_arc(cr, x + 6.5, y + 6.5, 3.8, 0, 2 * G_PI);
+        cairo_stroke(cr);
+        cairo_arc(cr, x + 6.5, y + 6.5, 1.4, 0, 2 * G_PI);
+        cairo_fill(cr);
+    }
+}
+
+static int DrawPanelFrame(cairo_t *cr, GtkWidget *w, const char *title, const char *collapsedNote, int fill) {
     int cx, cy;
     GetSize(w, &cx, &cy);
-    Fill(cr, 0, 0, cx, cy, fill);
-    Frame(cr, 0, 0, cx, cy, C_STAT_BD);
-    Fill(cr, 1, 1, 3, cy - 2, T.accentLt);
-    DrawStr(cr, F_TOOL, T.accentLt, 10, 1, 0, 19, "%s", title);
-    Fill(cr, 8, 19, cx - 16, 1, C_STAT_BD);
-    return 24;
+    gboolean compact = cy <= 38;
+    FillRound(cr, 0, 0, cx, cy, 6, fill);
+    FrameRound(cr, 0, 0, cx, cy, 6, C_STAT_BD);
+    FillRound(cr, 1, 6, 3, MAX(cy - 12, 8), 1.5, T.accentLt);
+    if (compact) {
+        DrawStr(cr, F_TOOL, T.accentLt, 10, 0, 0, cy, "%s", title);
+        if (collapsedNote) DrawStr(cr, F_SMALL, C_TEXT_DIM, cx - 82, 0, 72, cy, "%s", collapsedNote);
+        return cy;
+    }
+    DrawStr(cr, F_TOOL, T.accentLt, 10, 4, 0, 22, "%s", title);
+    Fill(cr, 8, 28, cx - 16, 1, C_STAT_BD);
+    return 34;
 }
 
 static gboolean DrawLive(GtkWidget *w, cairo_t *cr, gpointer data) {
     ToolState ts = GetTool(g_nTool);
     int cx, cy, c = T.accentLt;
     GetSize(w, &cx, &cy);
-    DrawGrad(cr, 0, 0, cx, cy, T.liveBg, Lerp(0, T.liveBg, 0.667), TRUE);
+    FillRound(cr, 0, 0, cx, cy, 6, T.liveBg);
+    FrameRound(cr, 0, 0, cx, cy, 6, C_STAT_BD);
     if (ts.bRunning) c = Lerp(RGB(30, 100, 45), C_TEXT_RUN, Pulse(1500));
     else if (*ts.szLive) c = C_TEXT_LIVE;
-    DrawDot(cr, 22, cy / 2, 5, c, T.liveBg);
-    Fill(cr, 0, cy - 1, cx, 1, T.accent);
-    DrawStr(cr, F_BIG, *ts.szLive ? C_TEXT_LIVE : ts.bRunning ? C_TEXT_RUN : C_TEXT_DIM, 38, 0, 0, cy,
+    DrawDot(cr, 18, cy / 2, 4.5, c, T.liveBg);
+    DrawStr(cr, F_UI, *ts.szLive ? C_TEXT_LIVE : ts.bRunning ? C_TEXT_RUN : C_TEXT_DIM, 32, 0, 0, cy,
             "%s", *ts.szLive ? ts.szLive : ts.bRunning ? "Running..." : "Ready");
     return TRUE;
 }
@@ -1095,16 +1208,18 @@ static gboolean DrawProgress(GtkWidget *w, cairo_t *cr, gpointer data) {
     char txt[16];
     int cx, cy;
     GetSize(w, &cx, &cy);
-    Fill(cr, 0, 0, cx, cy, C_PROG_BG);
-    Fill(cr, 0, 0, cx, 1, Lerp(0, C_PROG_BG, 0.667));
+    FillRound(cr, 0, 0, cx, cy, 6, C_PROG_BG);
     if (frac > 0) {
-        int fill = MAX(1, (int)(cx * frac + 0.5));
-        DrawGrad(cr, 0, 1, fill, cy - 2, T.progFg, T.progGlow, FALSE);
-        Fill(cr, 0, cy - 3, fill, 2, T.accentLt);
+        int fill = MAX(6, (int)(cx * frac + 0.5));
+        cairo_save(cr);
+        RoundPath(cr, 1, 1, fill - 2, cy - 2, 5);
+        cairo_clip(cr);
+        DrawGrad(cr, 0, 0, fill, cy, T.progFg, T.progGlow, FALSE);
+        cairo_restore(cr);
     }
+    FrameRound(cr, 0, 0, cx, cy, 6, C_STAT_BD);
     snprintf(txt, sizeof(txt), ts.dProgress >= 0 && frac < 0.1 ? "%.1f%%" : "%.0f%%", frac * 100);
-    DrawStr(cr, F_UI, 0, 0, 1, cx, cy, "%s", txt);
-    DrawStr(cr, F_UI, frac > 0 ? C_TEXT : C_TEXT_DIM, 0, 0, cx, cy, "%s", txt);
+    DrawStr(cr, F_SMALL, frac > 0 ? C_TEXT : C_TEXT_DIM, 0, 0, cx, cy, "%s", txt);
     return TRUE;
 }
 
@@ -1115,54 +1230,74 @@ static void Stat(cairo_t *cr, int *y, int x, const char *label, int color, const
     va_end(ap);
     DrawStr(cr, F_STATS, C_TEXT_DIM, 10, *y, 0, 0, "%s", label);
     DrawStr(cr, F_STATS, color, x, *y, 0, 0, "%s", s);
-    *y += 14;
+    *y += 18;
     g_free(s);
+}
+
+static gboolean HasPingData(void) {
+    gboolean any = FALSE;
+    g_mutex_lock(&g_cs);
+    for (int i = 0; i < PING_HISTORY; i++) if (g_dPingHist[i] > 0) { any = TRUE; break; }
+    g_mutex_unlock(&g_cs);
+    return any;
+}
+
+static gboolean AnyToolRunning(void) {
+    for (int i = 0; i < NUM_TOOLS; i++) if (GetTool(i).bRunning) return TRUE;
+    return FALSE;
 }
 
 static gboolean DrawStats(GtkWidget *w, cairo_t *cr, gpointer data) {
     ToolState ts = GetTool(g_nTool);
-    int y = DrawPanelFrame(cr, w, "STATS", C_STAT_BG);
+    int y = DrawPanelFrame(cr, w, "Stats", NULL, C_STAT_BG);
     if (g_nTool == SCAN) {
-        Stat(cr, &y, 57, "Scan:", C_TEXT_CYAN, "%d/%d", ts.nScanned, ts.nTotal);
-        Stat(cr, &y, 57, "Open:", C_TEXT_OK, "%d", ts.nOpenPorts);
-        Stat(cr, &y, 57, "Speed:", C_TEXT_LIVE, "%.0f/s", ts.dSpeed);
+        Stat(cr, &y, 68, "Scan:", C_TEXT_CYAN, "%d/%d", ts.nScanned, ts.nTotal);
+        Stat(cr, &y, 68, "Open:", C_TEXT_OK, "%d", ts.nOpenPorts);
+        Stat(cr, &y, 68, "Speed:", C_TEXT_LIVE, "%.0f/s", ts.dSpeed);
     } else if (g_nTool == TCP || g_nTool == ICMP) {
-        Stat(cr, &y, 52, "Sent:", C_TEXT_CYAN, "%d", ts.nPingSeq);
-        Stat(cr, &y, 52, "OK:", C_TEXT_OK, "%d", ts.nPingOK);
-        Stat(cr, &y, 52, "Avg:", C_TEXT, "%.0fms", ts.dAvgPing);
-        Stat(cr, &y, 52, "Min:", C_TEXT_OK, "%.0fms", ts.nPingOK ? ts.dMinPing : 0);
-        Stat(cr, &y, 52, "Max:", C_QUAL_LOW, "%.0fms", ts.dMaxPing);
+        Stat(cr, &y, 60, "Sent:", C_TEXT_CYAN, "%d", ts.nPingSeq);
+        Stat(cr, &y, 60, "OK:", C_TEXT_OK, "%d", ts.nPingOK);
+        Stat(cr, &y, 60, "Avg:", C_TEXT, "%.0fms", ts.dAvgPing);
+        Stat(cr, &y, 60, "Min:", C_TEXT_OK, "%.0fms", ts.nPingOK ? ts.dMinPing : 0);
+        Stat(cr, &y, 60, "Max:", C_QUAL_LOW, "%.0fms", ts.dMaxPing);
     } else if (g_nTool == UPSTREAM) {
-        if (ts.nOpenPorts) Stat(cr, &y, 52, "ASN:", C_TEXT_CYAN, "AS%d", ts.nOpenPorts);
-        else Stat(cr, &y, 52, "ASN:", C_TEXT_CYAN, "-");
-        Stat(cr, &y, 52, "Up:", C_TEXT_OK, "%d", ts.nUpstreamOK);
-        Stat(cr, &y, 52, "/24s:", C_TEXT_LIVE, "%d", ts.nUpstreamTotal);
+        if (ts.nOpenPorts) Stat(cr, &y, 60, "ASN:", C_TEXT_CYAN, "AS%d", ts.nOpenPorts);
+        else Stat(cr, &y, 60, "ASN:", C_TEXT_CYAN, "-");
+        Stat(cr, &y, 60, "Up:", C_TEXT_OK, "%d", ts.nUpstreamOK);
+        Stat(cr, &y, 60, "/24s:", C_TEXT_LIVE, "%d", ts.nUpstreamTotal);
+    } else {
+        DrawStr(cr, F_SMALL, C_TEXT_DIM, 10, y, 0, 0, "Ready");
     }
     return TRUE;
 }
 
 static gboolean DrawActivity(GtkWidget *w, cairo_t *cr, gpointer data) {
-    int y = DrawPanelFrame(cr, w, "ACTIVE", C_STAT_BG), n = 0;
+    int cx, cy;
+    GetSize(w, &cx, &cy);
+    int y = DrawPanelFrame(cr, w, "Active", "Idle", C_STAT_BG), n = 0;
+    if (cy <= 38) return TRUE;
     for (int i = 0; i < NUM_TOOLS; i++) {
         if (!GetTool(i).bRunning) continue;
-        Fill(cr, 10, y + 4 + n * 12, 6, 6, C_TEXT_RUN);
-        DrawStr(cr, F_SMALL, C_TEXT_RUN, 20, y + n++ * 12, 0, 0, "%s", g_szTools[i]);
+        FillRound(cr, 10, y + 4 + n * 16, 7, 7, 3.5, C_TEXT_RUN);
+        DrawStr(cr, F_SMALL, C_TEXT_RUN, 22, y + n++ * 16, 0, 0, "%s", g_szTools[i]);
     }
-    if (!n) DrawStr(cr, F_SMALL, C_TEXT_DIM, 10, y, 0, 0, "None");
+    if (!n) DrawStr(cr, F_SMALL, C_TEXT_DIM, 10, y, 0, 0, "Idle");
     return TRUE;
 }
 
 static gboolean DrawGraph(GtkWidget *w, cairo_t *cr, gpointer data) {
-    int top = DrawPanelFrame(cr, w, "GRAPH", C_GRAPH_BG), cx, cy;
-    double mx = 1;
+    int cx, cy;
     GetSize(w, &cx, &cy);
-    int bottom = cy - 4;
-    for (int i = 1; i < 4; i++) Fill(cr, 6, top + (bottom - top) * i / 4, cx - 12, 1, C_GRAPH_GRID);
+    int top = DrawPanelFrame(cr, w, "Graph", "No data", C_GRAPH_BG);
+    if (cy <= 38) return TRUE;
+    double mx = 1;
+    int bottom = cy - 6;
+    for (int i = 1; i < 4; i++) Fill(cr, 8, top + (bottom - top) * i / 4, cx - 16, 1, C_GRAPH_GRID);
 
     g_mutex_lock(&g_cs);
     for (int i = 0; i < PING_HISTORY; i++) mx = MAX(mx, g_dPingHist[i]);
     for (int i = 0; i < PING_HISTORY; i++)
-        cairo_line_to(cr, 6 + (cx - 12) * i / (PING_HISTORY - 1.0),
+        cairo_line_to(cr, 8 + (cx - 16) * i / (PING_HISTORY - 1.0),
                       bottom - g_dPingHist[(g_nPingIdx + i) % PING_HISTORY] * (bottom - top) / (mx * 1.2));
     g_mutex_unlock(&g_cs);
     SetColor(cr, T.graphLine);
@@ -1173,63 +1308,77 @@ static gboolean DrawGraph(GtkWidget *w, cairo_t *cr, gpointer data) {
 
 static gboolean DrawQuality(GtkWidget *w, cairo_t *cr, gpointer data) {
     ToolState ts = GetTool(g_nTool);
-    int y = DrawPanelFrame(cr, w, "QUAL", C_STAT_BG), cx, cy;
+    int cx, cy;
     GetSize(w, &cx, &cy);
+    int y = DrawPanelFrame(cr, w, "Quality", "--", C_STAT_BG);
+    if (cy <= 38) return TRUE;
     if ((g_nTool == TCP || g_nTool == ICMP) && ts.nPingSeq) {
         double loss = (1.0 - (double)ts.nPingOK / ts.nPingSeq) * 100;
         int q = CLAMP(100 - (int)loss - (int)(ts.dAvgPing / 5), 0, 100);
-        DrawStr(cr, F_LARGE, q > 70 ? C_QUAL_HIGH : q > 40 ? C_QUAL_MED : C_QUAL_LOW, 0, y, cx, cy - 4 - y, "%d%%", q);
-    } else DrawStr(cr, F_SMALL, C_TEXT_DIM, 0, y, cx, cy - 4 - y, "--");
+        DrawStr(cr, F_LARGE, q > 70 ? C_QUAL_HIGH : q > 40 ? C_QUAL_MED : C_QUAL_LOW, 0, y, cx, cy - 6 - y, "%d%%", q);
+    } else DrawStr(cr, F_SMALL, C_TEXT_DIM, 0, y, cx, cy - 6 - y, "--");
     return TRUE;
 }
 
 static gboolean DrawJitter(GtkWidget *w, cairo_t *cr, gpointer data) {
     ToolState ts = GetTool(g_nTool);
-    int y = DrawPanelFrame(cr, w, "JITTER", C_STAT_BG), cx, cy;
+    int cx, cy;
     GetSize(w, &cx, &cy);
+    int y = DrawPanelFrame(cr, w, "Jitter", "--", C_STAT_BG);
+    if (cy <= 38) return TRUE;
     if ((g_nTool == TCP || g_nTool == ICMP) && ts.nPingSeq) {
-        DrawStr(cr, F_LARGE, ts.dJitter < 10 ? C_QUAL_HIGH : ts.dJitter < 30 ? C_QUAL_MED : C_QUAL_LOW, 0, y, cx, 0, "%.0f", ts.dJitter);
-        DrawStr(cr, F_TINY, C_TEXT_DIM, 0, y + 22, cx, 0, "ms");
-    } else DrawStr(cr, F_SMALL, C_TEXT_DIM, 0, y, cx, cy - 4 - y, "--");
+        DrawStr(cr, F_LARGE, ts.dJitter < 10 ? C_QUAL_HIGH : ts.dJitter < 30 ? C_QUAL_MED : C_QUAL_LOW, 0, y, cx, cy - 16 - y, "%.0f", ts.dJitter);
+        DrawStr(cr, F_SMALL, C_TEXT_DIM, 0, cy - 18, cx, 14, "ms");
+    } else DrawStr(cr, F_SMALL, C_TEXT_DIM, 0, y, cx, cy - 6 - y, "--");
     return TRUE;
 }
 
 static gboolean DrawSysInfo(GtkWidget *w, cairo_t *cr, gpointer data) {
-    int y = DrawPanelFrame(cr, w, g_bSysInfoRevealed ? "SYSTEM" : "SYSTEM [+]", g_bSysInfoRevealed ? C_STAT_BG : C_HIDDEN_BG);
-    if (g_bSysInfoRevealed) {
-        Stat(cr, &y, 44, "IP:", C_TEXT_CYAN, "%s", g_szLocalIP);
-        Stat(cr, &y, 44, "GW:", C_TEXT, "%s", g_szGateway);
-        Stat(cr, &y, 44, "DNS:", C_TEXT, "%s", g_szDNS);
-    } else DrawStr(cr, F_SMALL, C_HIDDEN_TEXT, 10, y + 2, 0, 0, "Click to show");
+    int cx, cy;
+    GetSize(w, &cx, &cy);
+    int y = DrawPanelFrame(cr, w, "System", "Show", g_bSysInfoRevealed ? C_STAT_BG : C_HIDDEN_BG);
+    if (!g_bSysInfoRevealed || cy <= 38) return TRUE;
+    Stat(cr, &y, 48, "IP:", C_TEXT_CYAN, "%s", g_szLocalIP);
+    Stat(cr, &y, 48, "GW:", C_TEXT, "%s", g_szGateway);
+    Stat(cr, &y, 48, "DNS:", C_TEXT, "%s", g_szDNS);
     return TRUE;
 }
 
 static gboolean SysInfoClick(GtkWidget *w, GdkEventButton *e, gpointer data) {
-    if (e->type == GDK_BUTTON_PRESS && e->button == 1) g_bSysInfoRevealed = !g_bSysInfoRevealed;
-    gtk_widget_queue_draw(w);
+    if (e->type == GDK_BUTTON_PRESS && e->button == 1) {
+        g_bSysInfoRevealed = !g_bSysInfoRevealed;
+        gtk_widget_queue_resize(gtk_widget_get_parent(w));
+        gtk_widget_queue_draw(w);
+    }
     return TRUE;
 }
 
 static gboolean DrawHistory(GtkWidget *w, cairo_t *cr, gpointer data) {
-    int y = DrawPanelFrame(cr, w, "HISTORY", C_STAT_BG);
+    int cx, cy;
+    GetSize(w, &cx, &cy);
+    int y = DrawPanelFrame(cr, w, "History", "Empty", C_STAT_BG);
+    if (cy <= 38) return TRUE;
     g_mutex_lock(&g_cs);
-    for (int i = 0; i < g_nHistoryCount; i++, y += 12) {
-        DrawStr(cr, F_TINY, C_TEXT_DIM, 10, y, 0, 0, "%s", g_History[i].time);
-        DrawStr(cr, F_TINY, C_TEXT_CYAN, 60, y, 0, 0, "%s", g_History[i].target);
+    for (int i = 0; i < g_nHistoryCount && y + 16 < cy; i++, y += 17) {
+        DrawStr(cr, F_SMALL, C_TEXT_DIM, 10, y, 0, 0, "%s", g_History[i].time);
+        DrawStr(cr, F_SMALL, C_TEXT_CYAN, 70, y, 0, 0, "%s", g_History[i].target);
     }
-    if (!g_nHistoryCount) DrawStr(cr, F_TINY, C_TEXT_DIM, 10, y, 0, 0, "None");
+    if (!g_nHistoryCount) DrawStr(cr, F_SMALL, C_TEXT_DIM, 10, y, 0, 0, "Empty");
     g_mutex_unlock(&g_cs);
     return TRUE;
 }
 
 static gboolean DrawTab(GtkWidget *w, cairo_t *cr, int i) {
     gboolean sel = i == g_nTool, run = GetTool(i).bRunning;
-    int bg = sel ? T.btnSel : C_PANEL, shift = run ? 8 : 0, cx, cy;
+    int bg = sel ? T.btnSel : C_STAT_BG, cx, cy;
     GetSize(w, &cx, &cy);
-    Fill(cr, 0, 0, cx, cy, bg);
-    if (sel || run) Fill(cr, 0, cy - 2, cx, 2, run ? C_TEXT_RUN : T.accentLt);
-    if (run) DrawDot(cr, 12, cy / 2, 4, Lerp(RGB(28, 90, 40), C_TEXT_RUN, Pulse(1200)), bg);
-    DrawStr(cr, F_TOOL, run ? C_TEXT_RUN : sel ? C_TEXT : C_TEXT_DIM, shift, 0, cx - shift, cy, "%s", g_szTools[i]);
+    FillRound(cr, 0, 0, cx, cy, 6, bg);
+    FrameRound(cr, 0, 0, cx, cy, 6, sel ? T.accentLt : C_STAT_BD);
+    if (sel || run) FillRound(cr, 8, cy - 3, cx - 16, 2.5, 1, run ? C_TEXT_RUN : T.accentLt);
+    int fg = run ? C_TEXT_RUN : sel ? C_TEXT : C_TEXT_DIM;
+    if (run) DrawDot(cr, 14, cy / 2, 4, Lerp(RGB(28, 90, 40), C_TEXT_RUN, Pulse(1200)), bg);
+    else DrawIcon(cr, i, 10, (cy - 13) / 2.0, fg);
+    DrawStr(cr, F_TOOL, fg, 26, 0, cx - 30, cy, "%s", g_szTools[i]);
     return TRUE;
 }
 
@@ -1241,15 +1390,22 @@ static gboolean DrawButton(GtkWidget *w, cairo_t *cr, gpointer data) {
     if (id < NUM_TOOLS) return DrawTab(w, cr, id);
     GetSize(w, &cx, &cy);
     if (id == BTN_RUN || id == BTN_STOP) {
-        int top = id == BTN_RUN ? (on ? C_BTN_RUN_LT : RGB(28, 62, 38)) : (on ? RGB(175, 55, 55) : RGB(58, 30, 30));
-        int bot = id == BTN_RUN ? (on ? C_BTN_RUN : RGB(14, 36, 22)) : (on ? C_BTN_STOP : RGB(34, 18, 18));
+        int top = id == BTN_RUN ? (on ? C_BTN_RUN_LT : RGB(28, 62, 38)) : (on ? RGB(182, 54, 64) : RGB(58, 30, 34));
+        int bot = id == BTN_RUN ? (on ? C_BTN_RUN : RGB(16, 38, 24)) : (on ? C_BTN_STOP : RGB(36, 18, 22));
+        cairo_save(cr);
+        RoundPath(cr, 0, 0, cx, cy, 6);
+        cairo_clip(cr);
         DrawGrad(cr, 0, 0, cx, cy, top, bot, TRUE);
-        if (on) Fill(cr, 0, 0, cx, 1, Lerp(top, 0xffffff, 0.2));
-        DrawStr(cr, F_UI, on ? C_TEXT : C_TEXT_DIM, 0, 0, cx, cy, "%s", text);
+        cairo_restore(cr);
+        FrameRound(cr, 0, 0, cx, cy, 6, on ? Lerp(top, 0xffffff, 0.25) : C_STAT_BD);
+        int fg = on ? C_TEXT : C_TEXT_DIM;
+        DrawIcon(cr, id, 12, (cy - 13) / 2.0, fg);
+        DrawStr(cr, F_TOOL, fg, 26, 0, cx - 30, cy, "%s", text);
     } else {
-        Fill(cr, 0, 0, cx, cy, C_BTN_NORM);
-        Frame(cr, 0, 0, cx, cy, C_STAT_BD);
-        DrawStr(cr, F_SMALL, C_TEXT, 0, 0, cx, cy, "%s", text);
+        FillRound(cr, 0, 0, cx, cy, 6, C_BTN_NORM);
+        FrameRound(cr, 0, 0, cx, cy, 6, C_STAT_BD);
+        DrawIcon(cr, id, 10, (cy - 13) / 2.0, T.accentLt);
+        DrawStr(cr, F_SMALL, C_TEXT, 24, 0, cx - 28, cy, "%s", text);
     }
     return TRUE;
 }
@@ -1258,7 +1414,27 @@ static gboolean DrawBackground(GtkWidget *w, cairo_t *cr, gpointer data) {
     int cx, cy;
     GetSize(w, &cx, &cy);
     Fill(cr, 0, 0, cx, cy, C_BG);
-    Fill(cr, 10, 4, cx - 20, cy - 14, C_PANEL);
+
+    int hx = 16, hy = 12, hw = cx - 32, hh = 40;
+    FillRound(cr, hx, hy, hw, hh, 6, C_PANEL);
+    FrameRound(cr, hx, hy, hw, hh, 6, C_STAT_BD);
+    if (g_Logo) {
+        gdk_cairo_set_source_pixbuf(cr, g_Logo, hx + 10, hy + 6);
+        cairo_paint(cr);
+    }
+    DrawStr(cr, F_BIG, C_TEXT, hx + 46, hy, 0, hh, "Rhino's Multi Tool");
+    FillRound(cr, hx + 206, hy + 10, 48, 20, 10, T.btnSel);
+    DrawStr(cr, F_SMALL, C_TEXT, hx + 206, hy + 10, 48, 20, "v12.2");
+    DrawStr(cr, F_SMALL, C_TEXT_DIM, hx + hw - 176, hy, 164, hh, "Network Utility Panel");
+
+    if (g_CtrlCard.width > 0) {
+        FillRound(cr, g_CtrlCard.x, g_CtrlCard.y, g_CtrlCard.width, g_CtrlCard.height, 6, C_PANEL);
+        FrameRound(cr, g_CtrlCard.x, g_CtrlCard.y, g_CtrlCard.width, g_CtrlCard.height, 6, C_STAT_BD);
+    }
+    if (g_OutCard.width > 0) {
+        FillRound(cr, g_OutCard.x, g_OutCard.y, g_OutCard.width, g_OutCard.height, 6, C_PANEL);
+        FrameRound(cr, g_OutCard.x, g_OutCard.y, g_OutCard.width, g_OutCard.height, 6, C_STAT_BD);
+    }
     return FALSE;
 }
 
@@ -1290,7 +1466,7 @@ static void ScrollToEnd(void) {
 
 static void ShowWatermark(void) {
     GtkTextBuffer *b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(g_hOutput));
-    char *s = g_strdup_printf("\n\n\n\n\n\n\n%s\n\nEnter a target above and press RUN to begin.", g_szTools[g_nTool]);
+    char *s = g_strdup_printf("\n  %s: enter a target above and press Run.", g_szTools[g_nTool]);
     GtkTextIter i;
     gtk_text_buffer_get_start_iter(b, &i);
     gtk_text_buffer_insert_with_tags_by_name(b, &i, s, -1, "mark", NULL);
@@ -1499,7 +1675,7 @@ static gboolean OutputWord(GtkTextView *w, GtkTextExtendSelection how, GtkTextIt
 
 static const char g_szCss[] =
     "window, dialog, menu, tooltip { font-family: " SANS "; font-size: 13px; }"
-    "window, dialog, .background { background-color: #08060a; color: #f8f4fc; }"
+    "window, dialog, .background { background-color: #0d0914; color: #f4f0fa; }"
     "decoration { box-shadow: 0 2px 10px 2px rgba(0,0,0,0.5); border: none; border-radius: 0; }"
     ".solid-csd decoration { margin: 0; padding: 3px; background-color: @title; box-shadow: none; }"
     ".titlebar { background-image: none; background-color: @title; border: none; border-radius: 0; box-shadow: none; padding: 0; min-height: 31px; }"
@@ -1508,10 +1684,10 @@ static const char g_szCss[] =
     ".titlebar button { background-image: none; background-color: transparent; border: none; border-radius: 0; box-shadow: none; padding: 0; margin: 0; min-width: 46px; min-height: 31px; }"
     ".titlebar button:hover { background-color: alpha(white, 0.1); }"
     ".titlebar button.close:hover { background-color: #c42b1c; }"
-    "entry { background-image: none; background-color: #1c1622; color: #f8f4fc; caret-color: #f8f4fc; border: 1px solid #261c30; border-radius: 0; box-shadow: none; padding: 0 5px; min-height: 0; }"
+    "entry { background-image: none; background-color: #1e162c; color: #f4f0fa; caret-color: #f4f0fa; border: 1px solid #36284c; border-radius: 6px; box-shadow: none; padding: 0 8px; min-height: 0; }"
     "entry:focus { border-color: @accent; box-shadow: none; }"
-    ".caption { color: @accent; font-size: 10px; }"
-    ".output, .output text { background-color: #050407; color: #f8f4fc; font-family: " MONO "; font-size: 13px; }"
+    ".caption { color: @accent; font-size: 12px; font-weight: 600; }"
+    ".output, .output text { background-color: #0a0710; color: #f4f0fa; font-family: " MONO "; font-size: 13px; }"
     "selection, .output text selection { background-color: @sel; color: white; }"
     "scrolledwindow { border: none; }"
     "scrollbar { background-color: #0c080e; border: none; }"
@@ -1527,12 +1703,12 @@ static const char g_szCss[] =
     ".settings .heading { font-weight: bold; }"
     ".settings check, .settings radio { min-width: 11px; min-height: 11px; background-image: none; background-color: #1c1622; border: 1px solid #695f73; box-shadow: none; color: white; margin: 0 5px 0 0; }"
     ".settings check:checked, .settings radio:checked { background-color: @accent; border-color: @accent; }"
-    ".settings checkbutton, .settings radiobutton { font-size: 11px; padding: 0; }"
+    ".settings checkbutton, .settings radiobutton { font-size: 12px; padding: 0; }"
     "scale { padding: 0; }"
-    "scale trough { background-color: #261c30; border: none; min-height: 4px; }"
-    "scale highlight { background-color: @accent; border: none; min-height: 4px; }"
-    "scale slider { background-image: none; background-color: #f8f4fc; border: none; box-shadow: none; min-width: 12px; min-height: 12px; margin: -5px; }"
-    "button { background-image: none; background-color: #30121c; border: 1px solid #461e2d; border-radius: 0; box-shadow: none; text-shadow: none; color: #f8f4fc; }"
+    "scale trough { background-color: #2a1f3c; border: none; border-radius: 3px; min-height: 5px; }"
+    "scale highlight { background-color: @accent; border: none; border-radius: 3px; min-height: 5px; }"
+    "scale slider { background-image: none; background-color: #f4f0fa; border: none; border-radius: 6px; box-shadow: none; min-width: 12px; min-height: 12px; margin: -4px; }"
+    "button { background-image: none; background-color: #221932; border: 1px solid #36284c; border-radius: 6px; box-shadow: none; text-shadow: none; color: #f4f0fa; }"
     "button:hover { border-color: @accent; }"
     "button:active { background-color: @sel; }"
     "treeview.view, placessidebar, placessidebar list, .path-bar { background-color: #120e16; color: #f8f4fc; }"
@@ -1562,44 +1738,108 @@ static void Place(GtkWidget *w, gboolean show, int x, int y, int cx, int cy) {
 }
 
 static void LayoutControls(int w, int h) {
+    const int pad = 16, gap = 8;
     gboolean side = w >= SIDEBAR_THRESHOLD;
-    int sidebarW = side ? SIDEBAR_WIDTH : 0, contentW = w - sidebarW - 30;
-    int btnW = 110, btnH = 30, btnGap = 4, n = 0;
-    int perRow = CLAMP((contentW + btnGap) / (btnW + btnGap), 3, NUM_TOOLS);
+    int sbW = side ? SIDEBAR_WIDTH : 0;
+    int contentW = w - pad * 2 - (side ? sbW + 12 : 0);
 
+    int tabY = 60, tabH = 34, nVis = 0;
+    for (int i = 0; i < NUM_TOOLS; i++) if (g_Settings.bToolVisible[i]) nVis++;
+    if (nVis < 1) nVis = 1;
+    int totalTabW = w - pad * 2;
+    int tabW = CLAMP((totalTabW - (nVis - 1) * gap) / nVis, 108, 156);
+    int perRow = CLAMP((totalTabW + gap) / (tabW + gap), 3, NUM_TOOLS);
+    int idx = 0;
     for (int i = 0; i < NUM_TOOLS; i++) {
-        Place(g_hBtns[i], g_Settings.bToolVisible[i], 15 + n % perRow * (btnW + btnGap), 12 + n / perRow * (btnH + 4), btnW, btnH);
-        if (g_Settings.bToolVisible[i]) n++;
+        if (!g_Settings.bToolVisible[i]) { Place(g_hBtns[i], FALSE, 0, 0, 0, 0); continue; }
+        Place(g_hBtns[i], TRUE, pad + (idx % perRow) * (tabW + gap), tabY + (idx / perRow) * (tabH + gap), tabW, tabH);
+        idx++;
     }
-    int liveY = 12 + (MAX(n, 1) + perRow - 1) / perRow * (btnH + 4) + 8;
-    Place(g_hLive, TRUE, 15, liveY, contentW, 45);
+    int tabRows = (nVis + perRow - 1) / perRow;
+    int topY = tabY + tabRows * (tabH + gap) + 4;
 
-    int iy = liveY + 55, inputW = MIN(contentW - 230, 550);
-    Place(g_hLblHost, TRUE, 20, iy, 80, 16);
-    Place(g_hHost, TRUE, 18, iy + 16, inputW + 4, 36);
-    Place(g_hLblPort, TRUE, inputW + 35, iy, 60, 16);
-    Place(g_hPort, TRUE, inputW + 33, iy + 16, 74, 36);
-    Place(g_hLblPort2, TRUE, inputW + 115, iy, 60, 16);
-    Place(g_hPort2, TRUE, inputW + 113, iy + 16, 74, 36);
+    int ctrlH = 112;
+    g_CtrlCard.x = pad; g_CtrlCard.y = topY; g_CtrlCard.width = contentW; g_CtrlCard.height = ctrlH;
 
-    int by = iy + 57;
-    Place(g_hBtns[BTN_RUN], TRUE, 20, by, 80, 40);
-    Place(g_hBtns[BTN_STOP], TRUE, 108, by, 80, 40);
-    Place(g_hBtns[BTN_CLEAR], TRUE, 196, by, 65, 40);
-    Place(g_hBtns[BTN_EXPORT], TRUE, 269, by, 65, 40);
-    Place(g_hBtns[BTN_PRESET], TRUE, 342, by, 65, 40);
-    Place(g_hBtns[BTN_SETTINGS], TRUE, 415, by, 75, 40);
-    Place(g_hProgress, TRUE, 510, by + 5, MAX(contentW - 520, 80), 30);
-    Place(g_hScroll, TRUE, 15, by + 50, contentW, h - by - 65);
+    int ix = pad + 12, iy = topY + 10;
+    int innerW = contentW - 24;
+    int portW = 80;
+    int hostW = MAX(innerW - (portW + gap) * 2, 180);
+    if (hostW > 540) hostW = 540;
+    Place(g_hLblHost, TRUE, ix, iy, 120, 16);
+    Place(g_hHost, TRUE, ix, iy + 18, hostW, 32);
+    Place(g_hLblPort, TRUE, ix + hostW + gap, iy, portW, 16);
+    Place(g_hPort, TRUE, ix + hostW + gap, iy + 18, portW, 32);
+    Place(g_hLblPort2, TRUE, ix + hostW + (portW + gap) + gap, iy, portW, 16);
+    Place(g_hPort2, TRUE, ix + hostW + (portW + gap) + gap, iy + 18, portW, 32);
 
-    int sx = w - SIDEBAR_WIDTH + 5;
-    Place(g_hStats, side, sx, liveY, 175, 100);
-    Place(g_hActivity, side, sx, liveY + 108, 175, 85);
-    Place(g_hGraph, side && g_Settings.bShowGraph, sx, liveY + 201, 175, 110);
-    Place(g_hQuality, side, sx, liveY + 319, 85, 70);
-    Place(g_hJitter, side, sx + 90, liveY + 319, 85, 70);
-    Place(g_hSysInfo, side, sx, liveY + 397, 175, 75);
-    Place(g_hHistory, side && g_Settings.bShowHistory, sx, liveY + 480, 175, 90);
+    int by = iy + 60, bh = 36;
+    int bRunW = 84, bSecW = 88, bSetW = 96;
+    int bx = ix;
+    Place(g_hBtns[BTN_RUN], TRUE, bx, by, bRunW, bh); bx += bRunW + gap;
+    Place(g_hBtns[BTN_STOP], TRUE, bx, by, bRunW, bh); bx += bRunW + gap;
+    Place(g_hBtns[BTN_CLEAR], TRUE, bx, by, bSecW, bh); bx += bSecW + gap;
+    Place(g_hBtns[BTN_EXPORT], TRUE, bx, by, bSecW, bh); bx += bSecW + gap;
+    Place(g_hBtns[BTN_PRESET], TRUE, bx, by, bSecW, bh); bx += bSecW + gap;
+    Place(g_hBtns[BTN_SETTINGS], TRUE, bx, by, bSetW, bh); bx += bSetW + gap;
+
+    int progW = ix + innerW - bx;
+    Place(g_hProgress, progW >= 64, bx, by + 4, MAX(progW, 64), 28);
+
+    int outY = topY + ctrlH + gap;
+    int bottomY = h - pad;
+    int outH = MAX(bottomY - outY, 120);
+    g_OutCard.x = pad; g_OutCard.y = outY; g_OutCard.width = contentW; g_OutCard.height = outH;
+
+    Place(g_hLive, TRUE, pad + 8, outY + 8, contentW - 16, 32);
+    Place(g_hScroll, TRUE, pad + 8, outY + 48, contentW - 16, MAX(outH - 56, 64));
+
+    if (side) {
+        int sx = pad + contentW + 12;
+        int sy = topY;
+        int availH = MAX(bottomY - topY, 240);
+        gboolean actOpen = AnyToolRunning();
+        gboolean graphOpen = g_Settings.bShowGraph && HasPingData();
+        gboolean qjOpen = (g_nTool == TCP || g_nTool == ICMP) && GetTool(g_nTool).nPingSeq > 0;
+        gboolean sysOpen = g_bSysInfoRevealed;
+        gboolean histOpen = g_Settings.bShowHistory && g_nHistoryCount > 0;
+
+        int hStats = (g_nTool == TCP || g_nTool == ICMP) ? 132 : 104;
+        int hAct = actOpen ? 76 : 32;
+        int hGraph = g_Settings.bShowGraph ? (graphOpen ? 112 : 32) : 0;
+        int hQJ = qjOpen ? 76 : 32;
+        int hSys = sysOpen ? 96 : 32;
+        int hHist = g_Settings.bShowHistory ? (histOpen ? 104 : 32) : 0;
+
+        int nCards = 4 + (g_Settings.bShowGraph ? 1 : 0) + (g_Settings.bShowHistory ? 1 : 0);
+        int used = hStats + hAct + hGraph + hQJ + hSys + hHist + (nCards - 1) * gap;
+        int extra = availH - used;
+        if (extra > 0) {
+            if (histOpen) hHist += extra;
+            else if (graphOpen) hGraph += extra;
+            else hStats += MIN(extra, 64);
+        }
+
+        Place(g_hStats, TRUE, sx, sy, sbW, hStats); sy += hStats + gap;
+        Place(g_hActivity, TRUE, sx, sy, sbW, hAct); sy += hAct + gap;
+        if (g_Settings.bShowGraph) { Place(g_hGraph, TRUE, sx, sy, sbW, hGraph); sy += hGraph + gap; }
+        else Place(g_hGraph, FALSE, 0, 0, 0, 0);
+        int halfW = (sbW - gap) / 2;
+        Place(g_hQuality, TRUE, sx, sy, halfW, hQJ);
+        Place(g_hJitter, TRUE, sx + halfW + gap, sy, sbW - halfW - gap, hQJ);
+        sy += hQJ + gap;
+        Place(g_hSysInfo, TRUE, sx, sy, sbW, hSys); sy += hSys + gap;
+        if (g_Settings.bShowHistory) Place(g_hHistory, TRUE, sx, sy, sbW, MAX(hHist, 32));
+        else Place(g_hHistory, FALSE, 0, 0, 0, 0);
+    } else {
+        Place(g_hStats, FALSE, 0, 0, 0, 0);
+        Place(g_hActivity, FALSE, 0, 0, 0, 0);
+        Place(g_hGraph, FALSE, 0, 0, 0, 0);
+        Place(g_hQuality, FALSE, 0, 0, 0, 0);
+        Place(g_hJitter, FALSE, 0, 0, 0, 0);
+        Place(g_hSysInfo, FALSE, 0, 0, 0, 0);
+        Place(g_hHistory, FALSE, 0, 0, 0, 0);
+    }
 }
 
 typedef GtkFixed Panel;
@@ -1759,6 +1999,7 @@ static void OnButton(GtkButton *b, gpointer data) {
         g_nTool = id;
         UpdateLabels();
         UpdateUI();
+        gtk_widget_queue_resize(gtk_widget_get_parent(g_hStats));
     }
     else if (id == BTN_RUN)      StartTool();
     else if (id == BTN_STOP)     g_cancellable_cancel(g_Tools[g_nTool].stop);
@@ -1842,6 +2083,7 @@ static void MakeTitleBar(void) {
     GInputStream *in = g_memory_input_stream_new_from_data(g_Icon, g_IconEnd - g_Icon, NULL);
     GdkPixbuf *icon = gdk_pixbuf_new_from_stream(in, NULL, NULL);
     GdkPixbuf *small = gdk_pixbuf_scale_simple(icon, 16, 16, GDK_INTERP_BILINEAR);
+    g_Logo = gdk_pixbuf_scale_simple(icon, 28, 28, GDK_INTERP_BILINEAR);
     GtkWidget *image = gtk_image_new_from_pixbuf(small);
 
     gtk_window_set_icon(GTK_WINDOW(g_hWnd), icon);
@@ -1885,7 +2127,7 @@ static GtkWidget *Input(GtkWidget *panel, GtkWidget **label) {
 }
 
 static void CreateControls(GtkWidget *panel) {
-    static const char *const names[] = {"RUN", "STOP", "CLEAR", "EXPORT", "PRESETS", "SETTINGS"};
+    static const char *const names[] = {"Run", "Stop", "Clear", "Export", "Presets", "Settings"};
     GtkTextBuffer *b;
     GtkTextIter end;
 
@@ -1922,7 +2164,7 @@ static void CreateControls(GtkWidget *panel) {
     b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(g_hOutput));
     for (int i = 0; i < G_N_ELEMENTS(g_TextColors); i++)
         gtk_text_buffer_create_tag(b, g_TextColors[i].code, "foreground", g_TextColors[i].color, NULL);
-    gtk_text_buffer_create_tag(b, "mark", "foreground", "#695f73", "font", MONO " 17px", "justification", GTK_JUSTIFY_CENTER, NULL);
+    gtk_text_buffer_create_tag(b, "mark", "foreground", "#8e84a0", "font", MONO " 13px", NULL);
     gtk_text_buffer_get_end_iter(b, &end);
     gtk_text_buffer_create_mark(b, "end", &end, FALSE);
     g_hScroll = gtk_scrolled_window_new(NULL, NULL);
